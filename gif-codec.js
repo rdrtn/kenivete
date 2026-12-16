@@ -893,8 +893,259 @@ function lzwEncode(indices, minCodeSize, writer) {
   writer.writeByte(0x00); // Block terminator
 }
 
+// ---------------------------------------------------------------------------
+// Delta-Frame & Global Palette Optimization Helpers
+// ---------------------------------------------------------------------------
+
 /**
- * Encodes an array of RGBA frames into a complete GIF89a Uint8Array.
+ * Checks whether two RGBA buffers are byte-for-byte identical.
+ * @param {Uint8ClampedArray} a
+ * @param {Uint8ClampedArray} b
+ * @returns {boolean}
+ */
+function areFramesIdentical(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+/**
+ * Merges consecutive identical frames by summing their delays (up to 65535 cs).
+ * Eliminates zero-change hold frames that otherwise waste megabytes.
+ *
+ * @param {Array<{ rgba: Uint8ClampedArray, delay: number }>} frames
+ * @returns {Array<{ rgba: Uint8ClampedArray, delay: number }>}
+ */
+function mergeIdenticalFrames(frames) {
+  if (frames.length <= 1) return frames;
+  const merged = [{ rgba: frames[0].rgba, delay: frames[0].delay }];
+  for (let i = 1; i < frames.length; i++) {
+    const prev = merged[merged.length - 1];
+    const cur = frames[i];
+    if (
+      prev.delay + cur.delay <= 65535 &&
+      areFramesIdentical(prev.rgba, cur.rgba)
+    ) {
+      prev.delay += cur.delay;
+    } else {
+      merged.push({ rgba: cur.rgba, delay: cur.delay });
+    }
+  }
+  return merged;
+}
+
+/**
+ * Checks if any pixel in `nextRgba` needs to transition from opaque in `prevRgba`
+ * back to transparent in `nextRgba`. When true, `prev` must use disposal = 2
+ * (restore to transparent) instead of disposal = 1 (incremental delta).
+ */
+function frameNeedsClear(prevRgba, nextRgba) {
+  for (let i = 3; i < prevRgba.length; i += 4) {
+    if (prevRgba[i] >= 128 && nextRgba[i] < 128) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Checks whether an RGBA buffer contains at least one opaque pixel matching `rgb`.
+ */
+function containsOpaqueRgb(rgba, rgb) {
+  if (!rgb) return false;
+  const [r, g, b] = rgb;
+  for (let i = 0; i < rgba.length; i += 4) {
+    if (
+      rgba[i + 3] >= 128 &&
+      rgba[i] === r &&
+      rgba[i + 1] === g &&
+      rgba[i + 2] === b
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Computes the minimal dirty bounding box between `curRgba` and `prevRgba`,
+ * returning a compact RGBA sub-buffer where pixels unchanged from `prevRgba`
+ * have alpha = 0 (so they map to GIF transparentIndex under disposal = 1).
+ */
+function buildDeltaSubFrame(curRgba, prevRgba, width, height) {
+  let minX = width;
+  let minY = height;
+  let maxX = -1;
+  let maxY = -1;
+
+  for (let y = 0; y < height; y++) {
+    let off = y * width * 4;
+    for (let x = 0; x < width; x++) {
+      const ca = curRgba[off + 3] >= 128;
+      const pa = prevRgba[off + 3] >= 128;
+      const changed =
+        ca !== pa ||
+        (ca &&
+          (curRgba[off] !== prevRgba[off] ||
+            curRgba[off + 1] !== prevRgba[off + 1] ||
+            curRgba[off + 2] !== prevRgba[off + 2]));
+
+      if (changed) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+      off += 4;
+    }
+  }
+
+  // Fallback if all pixels matched
+  if (maxX < minX || maxY < minY) {
+    return {
+      left: 0,
+      top: 0,
+      subW: 1,
+      subH: 1,
+      rgba: new Uint8ClampedArray(4), // 1x1 transparent
+      isDelta: true,
+    };
+  }
+
+  const subW = maxX - minX + 1;
+  const subH = maxY - minY + 1;
+  const subRgba = new Uint8ClampedArray(subW * subH * 4);
+
+  for (let sy = 0; sy < subH; sy++) {
+    const srcY = minY + sy;
+    let srcOff = (srcY * width + minX) * 4;
+    let dstOff = sy * subW * 4;
+
+    for (let sx = 0; sx < subW; sx++) {
+      const ca = curRgba[srcOff + 3] >= 128;
+      const pa = prevRgba[srcOff + 3] >= 128;
+      const changed =
+        ca !== pa ||
+        (ca &&
+          (curRgba[srcOff] !== prevRgba[srcOff] ||
+            curRgba[srcOff + 1] !== prevRgba[srcOff + 1] ||
+            curRgba[srcOff + 2] !== prevRgba[srcOff + 2]));
+
+      if (changed && ca) {
+        subRgba[dstOff] = curRgba[srcOff];
+        subRgba[dstOff + 1] = curRgba[srcOff + 1];
+        subRgba[dstOff + 2] = curRgba[srcOff + 2];
+        subRgba[dstOff + 3] = 255;
+      } else {
+        // Unchanged pixel (or transparent) -> alpha 0 so LZW emits transparentIndex
+        subRgba[dstOff + 3] = 0;
+      }
+      srcOff += 4;
+      dstOff += 4;
+    }
+  }
+
+  return {
+    left: minX,
+    top: minY,
+    subW,
+    subH,
+    rgba: subRgba,
+    isDelta: true,
+  };
+}
+
+/**
+ * Attempts to build a single lossless Global Color Table shared by all frames
+ * (reserving 1 slot for transparency when needed for alpha or delta frames).
+ * Returns null if total unique opaque colors across all frames exceed the cap.
+ */
+function tryBuildSharedGlobalPalette(frames, pinnedRgb, maxColors, reserveTransparency) {
+  const paletteCap = Math.max(2, Math.min(256, Math.round(maxColors) || 256));
+  const maxOpaque = reserveTransparency ? Math.max(1, paletteCap - 1) : paletteCap;
+
+  const exactMap = new Map();
+  const colors = [];
+
+  if (pinnedRgb) {
+    const key = (pinnedRgb[0] << 16) | (pinnedRgb[1] << 8) | pinnedRgb[2];
+    exactMap.set(key, 0);
+    colors.push(pinnedRgb[0], pinnedRgb[1], pinnedRgb[2]);
+  }
+
+  for (let f = 0; f < frames.length; f++) {
+    const rgba = frames[f].rgba;
+    for (let i = 0; i < rgba.length; i += 4) {
+      if (rgba[i + 3] < 128) continue;
+      const key = (rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2];
+      if (!exactMap.has(key)) {
+        if (exactMap.size >= maxOpaque) {
+          return null; // Exceeds single lossless GCT -> fall back to per-frame LCT
+        }
+        exactMap.set(key, exactMap.size);
+        colors.push(rgba[i], rgba[i + 1], rgba[i + 2]);
+      }
+    }
+  }
+
+  const numOpaque = exactMap.size;
+  const transparentIndex = reserveTransparency ? numOpaque : 0;
+  const totalEntries = Math.max(2, reserveTransparency ? numOpaque + 1 : numOpaque);
+  let colorTableBits = 1;
+  while ((1 << colorTableBits) < totalEntries && colorTableBits < 8) {
+    colorTableBits++;
+  }
+  const palette = new Uint8Array((1 << colorTableBits) * 3);
+  for (let i = 0; i < colors.length && i < palette.length; i++) {
+    palette[i] = colors[i];
+  }
+
+  return {
+    palette,
+    colorTableBits,
+    exactMap,
+    transparentIndex,
+  };
+}
+
+/**
+ * Maps an RGBA buffer to palette indices using a shared exact Global Color Table.
+ */
+function mapRgbaWithGlobalPalette(rgba, gct) {
+  const pixelCount = rgba.length >> 2;
+  const indices = new Uint8Array(pixelCount);
+  let hasTransparency = false;
+
+  for (let p = 0; p < pixelCount; p++) {
+    const off = p * 4;
+    if (rgba[off + 3] < 128) {
+      indices[p] = gct.transparentIndex;
+      hasTransparency = true;
+    } else {
+      const key = (rgba[off] << 16) | (rgba[off + 1] << 8) | rgba[off + 2];
+      indices[p] = gct.exactMap.get(key) ?? 0;
+    }
+  }
+
+  return {
+    indices,
+    hasTransparency,
+    transparentIndex: gct.transparentIndex,
+    colorTableBits: gct.colorTableBits,
+  };
+}
+
+/**
+ * Encodes an array of RGBA frames into a compact, delta-optimized GIF89a Uint8Array.
+ *
+ * Optimizations:
+ * - Merges consecutive identical frames (summing delays)
+ * - Uses a single shared Global Color Table when total colors fit
+ * - Crops incremental frames to their minimal dirty bounding box (left, top, subW, subH)
+ * - Masks unchanged pixels inside dirty boxes as transparent (disposal = 1)
+ * - Automatically falls back to disposal = 2 whenever opaque pixels become transparent
  *
  * @param {{
  *   width: number,
@@ -902,6 +1153,7 @@ function lzwEncode(indices, minCodeSize, writer) {
  *   loopCount?: number,
  *   frames: Array<{ rgba: Uint8ClampedArray, delay: number }>,
  *   pinnedRgb?: [number, number, number] | null,
+ *   maxColors?: number,
  *   onProgress?: (current: number, total: number) => void
  * }} options
  * @returns {Promise<Uint8Array>}
@@ -915,20 +1167,60 @@ export async function encodeGif({
   maxColors = 256,
   onProgress = null,
 }) {
-  const writer = new ByteWriter(Math.max(65536, width * height * frames.length));
+  const optimizedFrames = mergeIdenticalFrames(frames);
+  const frameCount = optimizedFrames.length;
+
+  // Determine per-frame disposal and whether any frame needs transparency
+  const disposals = new Uint8Array(frameCount);
+  let anyAlpha = false;
+  for (let i = 0; i < frameCount; i++) {
+    const cur = optimizedFrames[i].rgba;
+    if (!anyAlpha) {
+      for (let p = 3; p < cur.length; p += 4) {
+        if (cur[p] < 128) {
+          anyAlpha = true;
+          break;
+        }
+      }
+    }
+    if (i < frameCount - 1) {
+      disposals[i] = frameNeedsClear(cur, optimizedFrames[i + 1].rgba) ? 2 : 1;
+    } else {
+      disposals[i] = anyAlpha ? 2 : 1;
+    }
+  }
+
+  // Reserve a transparency index in GCT whenever there are multiple frames (for delta masking) or alpha pixels
+  const reserveTransparency = frameCount > 1 || anyAlpha;
+  const sharedGct = tryBuildSharedGlobalPalette(
+    optimizedFrames,
+    pinnedRgb,
+    maxColors,
+    reserveTransparency
+  );
+
+  const writer = new ByteWriter(Math.max(32768, width * height * 2));
 
   // Header
   writer.writeAscii("GIF89a");
 
-  // Logical Screen Descriptor (no global color table — each frame writes its own LCT)
+  // Logical Screen Descriptor
   writer.writeUint16(width);
   writer.writeUint16(height);
-  writer.writeByte(0x70); // Color resolution = 8 bits, no GCT
-  writer.writeByte(0x00); // Background color index
-  writer.writeByte(0x00); // Pixel aspect ratio
+  if (sharedGct) {
+    // GCT flag (0x80) | Color resolution 8-bit (0x70) | (colorTableBits - 1)
+    writer.writeByte(0x80 | 0x70 | (sharedGct.colorTableBits - 1));
+    writer.writeByte(sharedGct.transparentIndex);
+    writer.writeByte(0x00);
+    writer.writeBytes(sharedGct.palette);
+  } else {
+    writer.writeByte(0x70); // Color resolution = 8 bits, no GCT
+    writer.writeByte(0x00);
+    writer.writeByte(0x00);
+  }
 
   // NETSCAPE2.0 Application Extension for looping (when animated)
-  if (frames.length > 1) {
+  if (frameCount > 1) {
     writer.writeByte(0x21); // Extension Introducer
     writer.writeByte(0xff); // Application Extension
     writer.writeByte(0x0b); // Block size (11)
@@ -939,46 +1231,90 @@ export async function encodeGif({
     writer.writeByte(0x00); // Block terminator
   }
 
-  for (let i = 0; i < frames.length; i++) {
-    const frame = frames[i];
-    const q = quantizeFrame(frame.rgba, pinnedRgb, maxColors);
+  for (let i = 0; i < frameCount; i++) {
+    const frame = optimizedFrames[i];
+    const disposal = disposals[i];
+    const prevDisposal = i > 0 ? disposals[i - 1] : 2;
+
+    let left = 0;
+    let top = 0;
+    let subW = width;
+    let subH = height;
+    let targetRgba = frame.rgba;
+
+    // Delta-crop whenever previous frame kept its pixels (disposal = 1)
+    // AND current frame does not need a full-screen clear (disposal = 2).
+    if (i > 0 && prevDisposal === 1 && disposal !== 2) {
+      const delta = buildDeltaSubFrame(
+        frame.rgba,
+        optimizedFrames[i - 1].rgba,
+        width,
+        height
+      );
+      left = delta.left;
+      top = delta.top;
+      subW = delta.subW;
+      subH = delta.subH;
+      targetRgba = delta.rgba;
+    }
+
+    let indices;
+    let hasTransparency;
+    let transparentIndex;
+    let colorTableBits;
+    let localPalette = null;
+
+    if (sharedGct) {
+      const mapped = mapRgbaWithGlobalPalette(targetRgba, sharedGct);
+      indices = mapped.indices;
+      hasTransparency = mapped.hasTransparency;
+      transparentIndex = mapped.transparentIndex;
+      colorTableBits = mapped.colorTableBits;
+    } else {
+      const pinForSub =
+        pinnedRgb && containsOpaqueRgb(targetRgba, pinnedRgb) ? pinnedRgb : null;
+      const q = quantizeFrame(targetRgba, pinForSub, maxColors);
+      indices = q.indices;
+      hasTransparency = q.hasTransparency;
+      transparentIndex = q.transparentIndex;
+      colorTableBits = q.colorTableBits;
+      localPalette = q.palette;
+    }
 
     // Graphic Control Extension
-    // Use disposal = 2 (restore to background/transparent) when frame has transparency
-    // so full-frame composited transparent pixels never bleed from previous frames.
-    const disposal = q.hasTransparency ? 2 : 1;
-    const packedGce = (disposal << 2) | (q.hasTransparency ? 1 : 0);
-
+    const packedGce = (disposal << 2) | (hasTransparency ? 1 : 0);
     writer.writeByte(0x21);
     writer.writeByte(0xf9);
     writer.writeByte(0x04);
     writer.writeByte(packedGce);
     writer.writeUint16(frame.delay);
-    writer.writeByte(q.transparentIndex);
+    writer.writeByte(hasTransparency ? transparentIndex : 0);
     writer.writeByte(0x00);
 
     // Image Descriptor
     writer.writeByte(0x2c);
-    writer.writeUint16(0); // left
-    writer.writeUint16(0); // top
-    writer.writeUint16(width);
-    writer.writeUint16(height);
-    // LCT flag (0x80) | (colorTableBits - 1)
-    writer.writeByte(0x80 | (q.colorTableBits - 1));
+    writer.writeUint16(left);
+    writer.writeUint16(top);
+    writer.writeUint16(subW);
+    writer.writeUint16(subH);
 
-    // Local Color Table
-    writer.writeBytes(q.palette);
+    if (localPalette) {
+      writer.writeByte(0x80 | (colorTableBits - 1));
+      writer.writeBytes(localPalette);
+    } else {
+      writer.writeByte(0x00); // Use Global Color Table
+    }
 
     // LZW Image Data
-    const minCodeSize = Math.max(2, q.colorTableBits);
-    lzwEncode(q.indices, minCodeSize, writer);
+    const minCodeSize = Math.max(2, colorTableBits);
+    lzwEncode(indices, minCodeSize, writer);
 
     if (onProgress) {
-      onProgress(i + 1, frames.length);
+      onProgress(i + 1, frameCount);
     }
 
     // Yield periodically to keep browser UI responsive on long GIFs
-    if (i % 3 === 2) {
+    if (i % 4 === 3) {
       await new Promise((r) => setTimeout(r, 0));
     }
   }

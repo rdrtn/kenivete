@@ -19,6 +19,7 @@ import {
   optimizeStaticJpg,
   adaptAnimatedGifToPreset,
 } from "./display-ads.js";
+import { compressImageFile } from "./image-compressor.js";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -30,6 +31,7 @@ const PRESET_COLORS = {
 };
 
 const BATCH_MAX_FILES = 10;
+const COMPRESS_MAX_FILES = 10;
 const DEFAULT_BATCH_BORDER_PX = 1;
 const DEFAULT_BATCH_COLOR_HEX = "#808080";
 
@@ -44,6 +46,7 @@ const tabPanels = {
   batch: document.getElementById("panel-batch"),
   analyzer: document.getElementById("panel-analyzer"),
   ads: document.getElementById("panel-ads"),
+  compress: document.getElementById("panel-compress"),
 };
 
 // Shared drag overlay
@@ -152,6 +155,32 @@ const adsChecklistEl = document.getElementById("ads-checklist");
 const adsPreviewMetaEl = document.getElementById("ads-preview-meta");
 const adsPreviewCanvas = document.getElementById("ads-preview-canvas");
 
+// Tab 5: Smart Image Compressor (TinyPNG-style)
+const compressLevelPills = Array.from(document.querySelectorAll("#compress-level-pills .anchor-pill"));
+const compressDropzone = document.getElementById("compress-dropzone");
+const compressFileInput = document.getElementById("compress-file-input");
+const compressUploadBtn = document.getElementById("compress-upload-btn");
+const compressPanel = document.getElementById("compress-panel");
+const compressSummaryTitleEl = document.getElementById("compress-summary-title");
+const compressSummaryMetaEl = document.getElementById("compress-summary-meta");
+const compressAddBtn = document.getElementById("compress-add-btn");
+const compressClearBtn = document.getElementById("compress-clear-btn");
+const compressListEl = document.getElementById("compress-list");
+const compressTotalSavingsEl = document.getElementById("compress-total-savings");
+const compressDownloadAllBtn = document.getElementById("compress-download-all-btn");
+const compressStatusBar = document.getElementById("compress-status-bar");
+const compressProgressTrack = document.getElementById("compress-progress-track");
+const compressProgressFill = document.getElementById("compress-progress-fill");
+const compressStatusText = document.getElementById("compress-status-text");
+const compressCompareCard = document.getElementById("compress-compare-card");
+const compressCompareNameEl = document.getElementById("compress-compare-name");
+const compressCompareMetaEl = document.getElementById("compress-compare-meta");
+const compressCompareCloseBtn = document.getElementById("compress-compare-close-btn");
+const compressOrigLabelEl = document.getElementById("compress-orig-label");
+const compressNewLabelEl = document.getElementById("compress-new-label");
+const compressOrigImg = document.getElementById("compress-orig-img");
+const compressNewImg = document.getElementById("compress-new-img");
+
 // ---------------------------------------------------------------------------
 // Application State
 // ---------------------------------------------------------------------------
@@ -198,6 +227,14 @@ const adsState = {
   previewTimer: null,
   previewFrameIndex: 0,
   gifScratchCanvas: null,
+};
+
+const compressState = {
+  levelId: "balanced",
+  items: [], // Array<{ id, file, origUrl, outUrl, blob, bytes, origSize, newSize, width, height, keptOriginal, method, status, error }>
+  compareId: null,
+  nextId: 1,
+  processing: false,
 };
 
 // ---------------------------------------------------------------------------
@@ -2071,6 +2108,370 @@ adsAddBorderEl.addEventListener("change", () => {
 adsExportBtn.addEventListener("click", handleAdsExportPrimary);
 adsExportSingleBtn.addEventListener("click", handleAdsExportSingle);
 
+// ---------------------------------------------------------------------------
+// TAB 5: Smart Image Compressor (TinyPNG-style)
+// ---------------------------------------------------------------------------
+
+const compressStatusEls = {
+  bar: compressStatusBar,
+  track: compressProgressTrack,
+  fill: compressProgressFill,
+  text: compressStatusText,
+};
+
+function buildCompressedFilename(originalName) {
+  const dot = originalName.lastIndexOf(".");
+  const base = dot > 0 ? originalName.slice(0, dot) : originalName;
+  const ext = dot > 0 ? originalName.slice(dot + 1) : "png";
+  return `${base}-tiny.${ext}`;
+}
+
+function renderCompressCompare() {
+  const item = compressState.items.find((it) => it.id === compressState.compareId);
+  if (!item || item.status !== "done") {
+    compressCompareCard.hidden = true;
+    return;
+  }
+  const savedBytes = Math.max(0, item.origSize - item.newSize);
+  const pct = item.origSize > 0 ? Math.round((savedBytes / item.origSize) * 100) : 0;
+
+  compressCompareNameEl.textContent = `Comparação visual · ${item.file.name}`;
+  compressCompareMetaEl.textContent = `${item.width} × ${item.height} px · ${item.method}`;
+  compressOrigLabelEl.textContent = `Original (${formatBytes(item.origSize)})`;
+  compressNewLabelEl.textContent = item.keptOriginal
+    ? `Comprimida (${formatBytes(item.newSize)} · já estava otimizada)`
+    : `Comprimida (${formatBytes(item.newSize)} · -${pct}%)`;
+  compressOrigImg.src = item.origUrl;
+  compressNewImg.src = item.outUrl;
+  compressCompareCard.hidden = false;
+}
+
+function renderCompressList() {
+  const count = compressState.items.length;
+  compressDropzone.hidden = count > 0;
+  compressPanel.hidden = count === 0;
+  if (count === 0) {
+    compressCompareCard.hidden = true;
+    return;
+  }
+
+  compressAddBtn.disabled = compressState.processing || count >= COMPRESS_MAX_FILES;
+  compressClearBtn.disabled = compressState.processing;
+
+  const doneItems = compressState.items.filter((it) => it.status === "done");
+  const totalOrig = doneItems.reduce((s, it) => s + it.origSize, 0);
+  const totalNew = doneItems.reduce((s, it) => s + it.newSize, 0);
+  const totalSaved = Math.max(0, totalOrig - totalNew);
+  const totalPct = totalOrig > 0 ? Math.round((totalSaved / totalOrig) * 100) : 0;
+
+  compressSummaryTitleEl.textContent = compressState.processing
+    ? `Comprimindo ${count} ${count === 1 ? "imagem" : "imagens"}…`
+    : `${doneItems.length} de ${count} ${count === 1 ? "imagem otimizada" : "imagens otimizadas"}`;
+  compressSummaryMetaEl.textContent =
+    doneItems.length > 0
+      ? `${formatBytes(totalOrig)} → ${formatBytes(totalNew)}`
+      : "Processando no navegador…";
+
+  if (doneItems.length > 0 && totalSaved > 0) {
+    compressTotalSavingsEl.textContent = `Economia total: ${formatBytes(totalSaved)} (-${totalPct}%)`;
+  } else if (doneItems.length > 0) {
+    compressTotalSavingsEl.textContent = "Arquivos já estavam no menor peso possível";
+  } else {
+    compressTotalSavingsEl.textContent = "";
+  }
+
+  compressDownloadAllBtn.disabled = compressState.processing || doneItems.length === 0;
+  compressDownloadAllBtn.textContent =
+    doneItems.length <= 1 ? "Baixar Imagem" : `Baixar Tudo (${doneItems.length} em .zip)`;
+
+  compressListEl.innerHTML = "";
+  for (const item of compressState.items) {
+    const li = document.createElement("li");
+    li.className = "batch-item";
+
+    const thumbWrap = document.createElement("div");
+    thumbWrap.className = "batch-thumb-wrap";
+    const thumb = document.createElement("img");
+    thumb.className = "batch-thumb";
+    thumb.src = item.outUrl || item.origUrl;
+    thumb.alt = item.file.name;
+    thumbWrap.appendChild(thumb);
+
+    const info = document.createElement("div");
+    info.className = "batch-item-info";
+    const nameEl = document.createElement("span");
+    nameEl.className = "batch-item-name";
+    nameEl.textContent = item.file.name;
+    const metaEl = document.createElement("span");
+    metaEl.className = "batch-item-meta";
+    if (item.status === "done") {
+      metaEl.textContent = `${item.width} × ${item.height} px · ${item.method}`;
+    } else if (item.status === "error") {
+      metaEl.textContent = `Erro: ${item.error}`;
+    } else {
+      metaEl.textContent = "Comprimindo…";
+    }
+    info.append(nameEl, metaEl);
+
+    const actions = document.createElement("div");
+    actions.className = "batch-item-actions";
+
+    if (item.status === "done") {
+      const sizes = document.createElement("span");
+      sizes.className = "compress-sizes";
+      sizes.innerHTML = `${formatBytes(item.origSize)} → <strong>${formatBytes(item.newSize)}</strong>`;
+
+      const saved = Math.max(0, item.origSize - item.newSize);
+      const pct = item.origSize > 0 ? Math.round((saved / item.origSize) * 100) : 0;
+      const pill = document.createElement("span");
+      pill.className = `savings-pill ${saved > 0 ? "is-saved" : "is-neutral"}`;
+      pill.textContent = saved > 0 ? `-${pct}%` : "Já otimizado";
+
+      const compareBtn = document.createElement("button");
+      compareBtn.type = "button";
+      compareBtn.className = "btn btn-subtle";
+      compareBtn.textContent = compressState.compareId === item.id ? "Vendo" : "Comparar";
+      compareBtn.addEventListener("click", () => {
+        compressState.compareId = compressState.compareId === item.id ? null : item.id;
+        renderCompressList();
+        renderCompressCompare();
+      });
+
+      const dlBtn = document.createElement("button");
+      dlBtn.type = "button";
+      dlBtn.className = "btn btn-subtle";
+      dlBtn.textContent = "Baixar";
+      dlBtn.addEventListener("click", () => {
+        triggerDownload(item.blob, buildCompressedFilename(item.file.name));
+      });
+
+      actions.append(sizes, pill, compareBtn, dlBtn);
+    } else if (item.status === "error") {
+      const pill = document.createElement("span");
+      pill.className = "savings-pill is-neutral";
+      pill.textContent = "Falhou";
+      actions.append(pill);
+    } else {
+      const pill = document.createElement("span");
+      pill.className = "savings-pill is-busy";
+      pill.textContent = "Otimizando…";
+      actions.append(pill);
+    }
+
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "btn-icon-remove";
+    removeBtn.title = "Remover";
+    removeBtn.setAttribute("aria-label", `Remover ${item.file.name}`);
+    removeBtn.textContent = "×";
+    removeBtn.disabled = compressState.processing;
+    removeBtn.addEventListener("click", () => removeCompressItem(item.id));
+
+    actions.appendChild(removeBtn);
+    li.append(thumbWrap, info, actions);
+    compressListEl.appendChild(li);
+  }
+
+  renderCompressCompare();
+}
+
+function removeCompressItem(id) {
+  if (compressState.processing) return;
+  const idx = compressState.items.findIndex((it) => it.id === id);
+  if (idx === -1) return;
+  const it = compressState.items[idx];
+  if (it.origUrl) URL.revokeObjectURL(it.origUrl);
+  if (it.outUrl) URL.revokeObjectURL(it.outUrl);
+  compressState.items.splice(idx, 1);
+  if (compressState.compareId === id) compressState.compareId = null;
+  clearStatusBar(compressStatusEls);
+  renderCompressList();
+}
+
+function clearCompressQueue() {
+  if (compressState.processing) return;
+  for (const it of compressState.items) {
+    if (it.origUrl) URL.revokeObjectURL(it.origUrl);
+    if (it.outUrl) URL.revokeObjectURL(it.outUrl);
+  }
+  compressState.items = [];
+  compressState.compareId = null;
+  clearStatusBar(compressStatusEls);
+  renderCompressList();
+}
+
+async function runCompressionQueue(targetItems) {
+  if (targetItems.length === 0) return;
+  compressState.processing = true;
+  renderCompressList();
+
+  const total = targetItems.length;
+  try {
+    for (let i = 0; i < total; i++) {
+      const item = targetItems[i];
+      item.status = "working";
+      renderCompressList();
+
+      updateStatusBar(
+        compressStatusEls,
+        `[${i + 1}/${total}] Comprimindo ${item.file.name}…`,
+        { progress: Math.round((i / total) * 100) }
+      );
+
+      try {
+        const res = await compressImageFile(item.file, {
+          levelId: compressState.levelId,
+          onProgress(pct) {
+            const overall = Math.round(((i + pct / 100) / total) * 100);
+            updateStatusBar(compressStatusEls, `[${i + 1}/${total}] Comprimindo ${item.file.name}…`, {
+              progress: overall,
+            });
+          },
+        });
+        if (item.outUrl) URL.revokeObjectURL(item.outUrl);
+        item.blob = res.blob;
+        item.bytes = res.bytes;
+        item.outUrl = URL.createObjectURL(res.blob);
+        item.origSize = res.origSize;
+        item.newSize = res.newSize;
+        item.width = res.width;
+        item.height = res.height;
+        item.keptOriginal = res.keptOriginal;
+        item.method = res.method;
+        item.status = "done";
+      } catch (err) {
+        console.error(`Erro ao comprimir ${item.file.name}:`, err);
+        item.status = "error";
+        item.error = err.message;
+      }
+
+      renderCompressList();
+      await new Promise((r) => setTimeout(r, 0));
+    }
+
+    clearStatusBar(compressStatusEls);
+  } finally {
+    compressState.processing = false;
+    renderCompressList();
+  }
+}
+
+async function addFilesToCompress(fileList) {
+  if (compressState.processing || !fileList || fileList.length === 0) return;
+
+  const validFiles = Array.from(fileList).filter(isSupportedImageFile);
+  if (validFiles.length === 0) {
+    updateStatusBar(
+      compressStatusEls,
+      "Selecione arquivos de imagem válidos (PNG, JPEG, WebP ou GIF).",
+      { tone: "error" }
+    );
+    return;
+  }
+
+  const remaining = COMPRESS_MAX_FILES - compressState.items.length;
+  if (remaining <= 0) {
+    updateStatusBar(
+      compressStatusEls,
+      `Limite de ${COMPRESS_MAX_FILES} imagens atingido. Limpe ou remova alguma para continuar.`,
+      { tone: "error" }
+    );
+    return;
+  }
+
+  const toAdd = validFiles.slice(0, remaining);
+  const skipped = validFiles.length - toAdd.length;
+  const newItems = [];
+
+  for (const file of toAdd) {
+    const item = {
+      id: compressState.nextId++,
+      file,
+      origUrl: URL.createObjectURL(file),
+      outUrl: null,
+      blob: null,
+      bytes: null,
+      origSize: file.size,
+      newSize: file.size,
+      width: 0,
+      height: 0,
+      keptOriginal: false,
+      method: "",
+      status: "pending",
+      error: null,
+    };
+    compressState.items.push(item);
+    newItems.push(item);
+  }
+
+  await runCompressionQueue(newItems);
+
+  if (skipped > 0) {
+    updateStatusBar(
+      compressStatusEls,
+      `Limite de ${COMPRESS_MAX_FILES} imagens aplicado: ${skipped} arquivo(s) excedente(s) foram ignorados.`
+    );
+  }
+}
+
+function handleCompressDownloadAll() {
+  const doneItems = compressState.items.filter((it) => it.status === "done");
+  if (doneItems.length === 0) return;
+
+  if (doneItems.length === 1) {
+    triggerDownload(doneItems[0].blob, buildCompressedFilename(doneItems[0].file.name));
+    return;
+  }
+
+  const entries = doneItems.map((it) => ({
+    name: buildCompressedFilename(it.file.name),
+    data: it.bytes,
+  }));
+  const zipBlob = new Blob([buildZipBytes(entries)], { type: "application/zip" });
+  triggerDownload(zipBlob, "imagens-comprimidas.zip");
+}
+
+// Tab 5: Compressor events
+compressUploadBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  compressFileInput.click();
+});
+
+compressDropzone.addEventListener("click", (e) => {
+  if (e.target.closest("button")) return;
+  compressFileInput.click();
+});
+
+compressAddBtn.addEventListener("click", () => compressFileInput.click());
+compressClearBtn.addEventListener("click", clearCompressQueue);
+compressDownloadAllBtn.addEventListener("click", handleCompressDownloadAll);
+compressCompareCloseBtn.addEventListener("click", () => {
+  compressState.compareId = null;
+  renderCompressList();
+});
+
+compressFileInput.addEventListener("change", () => {
+  if (compressFileInput.files && compressFileInput.files.length > 0) {
+    addFilesToCompress(compressFileInput.files);
+    compressFileInput.value = "";
+  }
+});
+
+for (const pill of compressLevelPills) {
+  pill.addEventListener("click", () => {
+    if (compressState.processing) return;
+    const nextLevel = pill.dataset.level;
+    if (nextLevel === compressState.levelId) return;
+    compressState.levelId = nextLevel;
+    for (const p of compressLevelPills) {
+      p.classList.toggle("is-active", p.dataset.level === nextLevel);
+    }
+    if (compressState.items.length > 0) {
+      runCompressionQueue(compressState.items);
+    }
+  });
+}
+
 // Window-wide Drag & Drop (routed to the active tab; multiple files auto-open Batch)
 let dragDepth = 0;
 
@@ -2078,6 +2479,7 @@ function getDropOverlayLabel() {
   if (activeTab === "batch") return "Solte até 10 imagens para adicionar ao lote";
   if (activeTab === "analyzer") return "Solte a imagem para testar necessidade de borda";
   if (activeTab === "ads") return "Solte até 3 peças de Display Ads para padronizar";
+  if (activeTab === "compress") return "Solte até 10 imagens para comprimir";
   return "Solte uma imagem (ou várias para o modo Lote)";
 }
 
@@ -2091,6 +2493,7 @@ window.addEventListener("dragenter", (e) => {
   batchDropzone.classList.add("is-dragover");
   analyzerDropzone.classList.add("is-dragover");
   adsDropzone.classList.add("is-dragover");
+  compressDropzone.classList.add("is-dragover");
 });
 
 window.addEventListener("dragover", (e) => {
@@ -2106,6 +2509,7 @@ window.addEventListener("dragleave", () => {
     batchDropzone.classList.remove("is-dragover");
     analyzerDropzone.classList.remove("is-dragover");
     adsDropzone.classList.remove("is-dragover");
+    compressDropzone.classList.remove("is-dragover");
   }
 });
 
@@ -2117,6 +2521,7 @@ window.addEventListener("drop", (e) => {
   batchDropzone.classList.remove("is-dragover");
   analyzerDropzone.classList.remove("is-dragover");
   adsDropzone.classList.remove("is-dragover");
+  compressDropzone.classList.remove("is-dragover");
 
   const files = e.dataTransfer?.files;
   if (!files || files.length === 0) return;
@@ -2127,6 +2532,8 @@ window.addEventListener("drop", (e) => {
     loadAnalyzerFile(files[0]);
   } else if (activeTab === "ads") {
     addFilesToAds(files);
+  } else if (activeTab === "compress") {
+    addFilesToCompress(files);
   } else if (files.length > 1) {
     // Automatically switch to Batch mode when dropping multiple images
     switchTab("batch");

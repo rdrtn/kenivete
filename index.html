@@ -12,10 +12,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Montserrat:wght@500;700;800&family=Oswald:wght@500;700&family=Playfair+Display:wght@600;700&family=Poppins:wght@500;700;800&family=Roboto:wght@400;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body>
   <div class="page-shell">
@@ -89,6 +89,17 @@
         data-tab="compress"
       >
         Comprimir <span class="tab-badge">Tiny</span>
+      </button>
+      <button
+        type="button"
+        class="mode-tab"
+        id="tab-creator"
+        role="tab"
+        aria-selected="false"
+        aria-controls="panel-creator"
+        data-tab="creator"
+      >
+        Criar Banner <span class="tab-badge">JPG</span>
       </button>
     </nav>
 
@@ -669,6 +680,447 @@
           </div>
         </section>
       </div>
+
+      <!-- =============================================================== -->
+      <!-- TAB 6: CRIAR BANNER ESTÁTICO (EDITOR VISUAL -> JPG)             -->
+      <!-- =============================================================== -->
+      <div class="tab-panel" id="panel-creator" role="tabpanel" aria-labelledby="tab-creator" hidden>
+        <div class="creator-panel">
+          <!-- Format Selector & Interactive Canvas Stage -->
+          <section class="stage-card">
+            <div class="creator-preset-wrap">
+              <div class="label-row">
+                <span class="control-label">Formato do banner</span>
+                <div class="creator-stage-tools">
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="creator-show-guides" checked />
+                    <span>Guias</span>
+                  </label>
+                  <button type="button" class="btn btn-subtle" id="creator-reset-layout-btn">
+                    Resetar posições
+                  </button>
+                </div>
+              </div>
+              <div class="preset-grid" id="creator-preset-grid" role="group" aria-label="Formato do banner"></div>
+            </div>
+
+            <div class="stage-meta creator-layer-bar">
+              <div class="creator-layer-selector">
+                <span class="control-label">Camada</span>
+                <div class="anchor-pills" id="creator-layer-pills" role="group" aria-label="Selecionar elemento no banner">
+                  <button type="button" class="anchor-pill" data-layer="bg">Foto</button>
+                  <button type="button" class="anchor-pill" data-layer="overlay">Overlay</button>
+                  <button type="button" class="anchor-pill is-active" data-layer="text">Texto</button>
+                  <button type="button" class="anchor-pill" data-layer="cta">Botão CTA</button>
+                </div>
+              </div>
+              <span class="file-details" id="creator-canvas-meta">Billboard · 970 × 250 px · máx 250 KB</span>
+            </div>
+
+            <div class="creator-stage">
+              <div class="creator-canvas-frame">
+                <canvas
+                  id="creator-canvas"
+                  class="creator-canvas"
+                  width="970"
+                  height="250"
+                  aria-label="Editor visual do banner"
+                ></canvas>
+              </div>
+              <p class="creator-stage-hint">
+                Clique para selecionar · Arraste para mover (com snap) · Puxe as alças para redimensionar · Setas do teclado ajustam 1px
+              </p>
+            </div>
+          </section>
+
+          <!-- Visual Inspector + Always-visible Export Footer -->
+          <section class="ads-card creator-inspector">
+            <div class="creator-subtabs" id="creator-subtabs" role="tablist" aria-label="Controles do banner">
+              <button
+                type="button"
+                class="creator-subtab is-active"
+                role="tab"
+                aria-selected="true"
+                data-subtab="media"
+              >
+                Imagens, Overlay &amp; Fundo
+              </button>
+              <button
+                type="button"
+                class="creator-subtab"
+                role="tab"
+                aria-selected="false"
+                data-subtab="text"
+              >
+                Texto &amp; Fonte
+              </button>
+              <button
+                type="button"
+                class="creator-subtab"
+                role="tab"
+                aria-selected="false"
+                data-subtab="cta"
+              >
+                Botão CTA
+              </button>
+            </div>
+
+            <div class="creator-inspector-body">
+              <!-- Subtab 1: Media, Overlay & Reading Scrim -->
+              <div class="creator-pane" id="creator-pane-media">
+                <div class="creator-media-grid">
+                  <!-- Main Background Photo -->
+                  <div class="creator-box">
+                    <div class="label-row">
+                      <span class="control-label">1. Imagem principal</span>
+                      <button type="button" class="btn btn-subtle" id="creator-bg-remove-btn" hidden>
+                        Remover
+                      </button>
+                    </div>
+                    <input
+                      type="file"
+                      id="creator-bg-input"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      hidden
+                    />
+                    <div class="creator-upload-row">
+                      <button type="button" class="btn btn-primary btn-compact" id="creator-bg-upload-btn">
+                        Subir foto principal
+                      </button>
+                      <span class="creator-file-name" id="creator-bg-file-label">Nenhuma imagem enviada</span>
+                    </div>
+
+                    <div class="creator-inline-grid">
+                      <div class="control-group">
+                        <div class="label-row">
+                          <label class="control-label" for="creator-bg-zoom">Zoom da foto</label>
+                          <span class="file-details" id="creator-bg-zoom-val">100%</span>
+                        </div>
+                        <input
+                          type="range"
+                          id="creator-bg-zoom"
+                          class="control-range creator-range"
+                          min="100"
+                          max="250"
+                          value="100"
+                        />
+                      </div>
+                      <div class="control-group">
+                        <label class="control-label" for="creator-bg-color">Cor de fundo</label>
+                        <div class="creator-color-inline">
+                          <input type="color" id="creator-bg-color" class="native-swatch" value="#162629" />
+                          <button type="button" class="btn btn-subtle" id="creator-bg-center-btn">
+                            Centralizar foto
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Overlay Image -->
+                  <div class="creator-box">
+                    <div class="label-row">
+                      <span class="control-label">2. Overlay (PNG / arte / logo)</span>
+                      <button type="button" class="btn btn-subtle" id="creator-overlay-remove-btn" hidden>
+                        Remover
+                      </button>
+                    </div>
+                    <input
+                      type="file"
+                      id="creator-overlay-input"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      hidden
+                    />
+                    <div class="creator-upload-row">
+                      <button type="button" class="btn btn-ghost btn-compact" id="creator-overlay-upload-btn">
+                        Subir overlay
+                      </button>
+                      <span class="creator-file-name" id="creator-overlay-file-label">Nenhum overlay enviado (opcional)</span>
+                    </div>
+
+                    <div class="creator-overlay-settings" id="creator-overlay-settings" hidden>
+                      <div class="control-group">
+                        <span class="control-label">Encaixe do overlay</span>
+                        <div class="anchor-pills" id="creator-overlay-mode-pills">
+                          <button type="button" class="anchor-pill is-active" data-mode="free">Elemento livre</button>
+                          <button type="button" class="anchor-pill" data-mode="fullscreen">Tela cheia (máscara)</button>
+                        </div>
+                      </div>
+                      <div class="control-group">
+                        <span class="control-label">Ordem da camada</span>
+                        <div class="anchor-pills" id="creator-overlay-order-pills">
+                          <button type="button" class="anchor-pill is-active" data-order="behind">Atrás do texto</button>
+                          <button type="button" class="anchor-pill" data-order="above">Na frente do texto</button>
+                        </div>
+                      </div>
+
+                      <div class="creator-inline-grid">
+                        <div class="control-group" id="creator-overlay-scale-wrap">
+                          <div class="label-row">
+                            <label class="control-label" for="creator-overlay-scale">Largura (%)</label>
+                            <span class="file-details" id="creator-overlay-scale-val">30%</span>
+                          </div>
+                          <div class="creator-range-with-btn">
+                            <input
+                              type="range"
+                              id="creator-overlay-scale"
+                              class="control-range creator-range"
+                              min="8"
+                              max="100"
+                              value="30"
+                            />
+                            <button type="button" class="btn btn-subtle" id="creator-overlay-center-btn">
+                              Centralizar
+                            </button>
+                          </div>
+                        </div>
+                        <div class="control-group">
+                          <div class="label-row">
+                            <label class="control-label" for="creator-overlay-opacity">Opacidade</label>
+                            <span class="file-details" id="creator-overlay-opacity-val">100%</span>
+                          </div>
+                          <input
+                            type="range"
+                            id="creator-overlay-opacity"
+                            class="control-range creator-range"
+                            min="10"
+                            max="100"
+                            value="100"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Reading Scrim / Gradient -->
+                <div class="creator-box">
+                  <span class="control-label">3. Degradê / escurecimento para leitura do texto</span>
+                  <div class="creator-scrim-grid">
+                    <div class="control-group">
+                      <label class="control-label" for="creator-scrim-type">Direção</label>
+                      <select id="creator-scrim-type" class="control-select creator-select-plain">
+                        <option value="none">Nenhum</option>
+                        <option value="left" selected>Degradê esquerda → direita</option>
+                        <option value="right">Degradê direita → esquerda</option>
+                        <option value="bottom">Degradê baixo → cima</option>
+                        <option value="uniform">Escurecimento uniforme</option>
+                      </select>
+                    </div>
+                    <div class="control-group">
+                      <label class="control-label" for="creator-scrim-color">Cor</label>
+                      <input type="color" id="creator-scrim-color" class="native-swatch creator-swatch-lg" value="#0b1416" />
+                    </div>
+                    <div class="control-group">
+                      <div class="label-row">
+                        <label class="control-label" for="creator-scrim-opacity">Intensidade</label>
+                        <span class="file-details" id="creator-scrim-opacity-val">45%</span>
+                      </div>
+                      <input
+                        type="range"
+                        id="creator-scrim-opacity"
+                        class="control-range creator-range"
+                        min="0"
+                        max="90"
+                        value="45"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Subtab 2: Text & Typography -->
+              <div class="creator-pane" id="creator-pane-text" hidden>
+                <div class="control-group">
+                  <label class="control-label" for="creator-text-content">Texto do banner (Enter para quebrar linha)</label>
+                  <textarea
+                    id="creator-text-content"
+                    class="creator-textarea"
+                    rows="3"
+                    placeholder="Digite o texto principal do banner..."
+                  ></textarea>
+                </div>
+
+                <div class="creator-text-grid">
+                  <div class="control-group">
+                    <div class="label-row">
+                      <label class="control-label" for="creator-text-font">Fonte</label>
+                      <button
+                        type="button"
+                        class="btn btn-subtle"
+                        id="creator-font-upload-btn"
+                        title="Carregar fonte própria (.ttf, .otf, .woff ou .woff2)"
+                      >
+                        + Subir fonte
+                      </button>
+                      <input type="file" id="creator-font-input" accept=".ttf,.otf,.woff,.woff2" hidden />
+                    </div>
+                    <select id="creator-text-font" class="control-select creator-select-plain"></select>
+                    <span class="file-details" id="creator-font-status" hidden></span>
+                  </div>
+
+                  <div class="control-group">
+                    <label class="control-label" for="creator-text-weight">Peso</label>
+                    <select id="creator-text-weight" class="control-select creator-select-plain">
+                      <option value="400">Regular (400)</option>
+                      <option value="500">Medium (500)</option>
+                      <option value="600">SemiBold (600)</option>
+                      <option value="700" selected>Bold (700)</option>
+                      <option value="800">ExtraBold (800)</option>
+                    </select>
+                  </div>
+
+                  <div class="control-group">
+                    <label class="control-label" for="creator-text-color-hex">Cor do texto</label>
+                    <div class="hex-input-wrap">
+                      <input type="color" id="creator-text-color" class="native-swatch" value="#ffffff" />
+                      <input type="text" id="creator-text-color-hex" class="control-input mono" value="#FFFFFF" maxlength="7" />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="creator-text-grid">
+                  <div class="control-group">
+                    <div class="label-row">
+                      <label class="control-label" for="creator-text-size">Tamanho</label>
+                      <span class="file-details" id="creator-text-size-val">34px</span>
+                    </div>
+                    <input type="range" id="creator-text-size" class="control-range creator-range" min="10" max="72" value="34" />
+                  </div>
+
+                  <div class="control-group">
+                    <div class="label-row">
+                      <label class="control-label" for="creator-text-lineheight">Entrelinha</label>
+                      <span class="file-details" id="creator-text-lineheight-val">1.16</span>
+                    </div>
+                    <input type="range" id="creator-text-lineheight" class="control-range creator-range" min="95" max="165" value="116" />
+                  </div>
+
+                  <div class="control-group">
+                    <div class="label-row">
+                      <label class="control-label" for="creator-text-width">Largura da caixa</label>
+                      <span class="file-details" id="creator-text-width-val">520px</span>
+                    </div>
+                    <input type="range" id="creator-text-width" class="control-range creator-range" min="80" max="940" value="520" />
+                  </div>
+                </div>
+
+                <div class="creator-align-row">
+                  <div class="control-group">
+                    <span class="control-label">Alinhamento</span>
+                    <div class="anchor-pills" id="creator-text-align-pills">
+                      <button type="button" class="anchor-pill is-active" data-align="left">Esquerda</button>
+                      <button type="button" class="anchor-pill" data-align="center">Centro</button>
+                      <button type="button" class="anchor-pill" data-align="right">Direita</button>
+                    </div>
+                  </div>
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="creator-text-shadow" checked />
+                    <span>Sombra sutil para melhorar leitura</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Subtab 3: CTA Button -->
+              <div class="creator-pane" id="creator-pane-cta" hidden>
+                <label class="checkbox-label">
+                  <input type="checkbox" id="creator-cta-visible" checked />
+                  <span>Exibir botão CTA no banner</span>
+                </label>
+
+                <div class="creator-cta-fields" id="creator-cta-fields">
+                  <div class="creator-text-grid">
+                    <div class="control-group">
+                      <label class="control-label" for="creator-cta-text">Texto do botão</label>
+                      <input type="text" id="creator-cta-text" class="control-input creator-input-padded" value="CLIQUE AQUI" maxlength="40" />
+                    </div>
+
+                    <div class="control-group">
+                      <label class="control-label" for="creator-cta-bg-hex">Cor de fundo</label>
+                      <div class="hex-input-wrap">
+                        <input type="color" id="creator-cta-bg" class="native-swatch" value="#ffffff" />
+                        <input type="text" id="creator-cta-bg-hex" class="control-input mono" value="#FFFFFF" maxlength="7" />
+                      </div>
+                    </div>
+
+                    <div class="control-group">
+                      <label class="control-label" for="creator-cta-color-hex">Cor do texto</label>
+                      <div class="hex-input-wrap">
+                        <input type="color" id="creator-cta-color" class="native-swatch" value="#111c1e" />
+                        <input type="text" id="creator-cta-color-hex" class="control-input mono" value="#111C1E" maxlength="7" />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="creator-text-grid">
+                    <div class="control-group">
+                      <div class="label-row">
+                        <label class="control-label" for="creator-cta-fontsize">Tamanho do texto</label>
+                        <span class="file-details" id="creator-cta-fontsize-val">14px</span>
+                      </div>
+                      <input type="range" id="creator-cta-fontsize" class="control-range creator-range" min="9" max="24" value="14" />
+                    </div>
+
+                    <div class="control-group">
+                      <div class="label-row">
+                        <label class="control-label" for="creator-cta-radius">Arredondamento</label>
+                        <span class="file-details" id="creator-cta-radius-val">6px</span>
+                      </div>
+                      <input type="range" id="creator-cta-radius" class="control-range creator-range" min="0" max="32" value="6" />
+                    </div>
+
+                    <div class="control-group">
+                      <label class="control-label" for="creator-cta-weight">Peso da fonte</label>
+                      <select id="creator-cta-weight" class="control-select creator-select-plain">
+                        <option value="500">Medium (500)</option>
+                        <option value="600">SemiBold (600)</option>
+                        <option value="700" selected>Bold (700)</option>
+                        <option value="800">ExtraBold (800)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="control-group">
+                    <span class="control-label">Espaçamento interno do botão</span>
+                    <div class="anchor-pills" id="creator-cta-padding-pills">
+                      <button type="button" class="anchor-pill" data-size="compact">Compacto</button>
+                      <button type="button" class="anchor-pill is-active" data-size="medium">Médio</button>
+                      <button type="button" class="anchor-pill" data-size="large">Grande</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Always-Visible Export Bar & Compliance Checklist -->
+              <div class="ads-footer creator-export-footer">
+                <div class="ads-border-opt">
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="creator-border-enabled" />
+                    <span>Borda interna 1px</span>
+                  </label>
+                  <select id="creator-border-color" class="control-select creator-border-select" aria-label="Cor da borda interna">
+                    <option value="gray">Cinza (#808080)</option>
+                    <option value="black">Preto (#000000)</option>
+                    <option value="custom">Personalizada</option>
+                  </select>
+                  <input type="color" id="creator-border-custom" class="native-swatch" value="#808080" hidden />
+                  <span class="diag-pill" id="creator-border-badge" hidden></span>
+                </div>
+
+                <button type="button" class="btn btn-primary" id="creator-export-btn">
+                  Baixar JPG
+                </button>
+              </div>
+
+              <div class="ads-checklist" id="creator-checklist" aria-label="Checklist de entrega do banner"></div>
+
+              <div class="status-bar" id="creator-status-bar" hidden aria-live="polite">
+                <span class="status-text" id="creator-status-text"></span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
     </main>
 
     <div class="drag-overlay" id="drag-overlay" hidden aria-hidden="true">
@@ -676,6 +1128,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=7"></script>
+  <script type="module" src="app.js?v=8"></script>
 </body>
 </html>

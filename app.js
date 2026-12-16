@@ -20,6 +20,7 @@ import {
   adaptAnimatedGifToPreset,
 } from "./display-ads.js";
 import { compressImageFile } from "./image-compressor.js";
+import { initBannerCreator } from "./banner-creator.js";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -47,6 +48,7 @@ const tabPanels = {
   analyzer: document.getElementById("panel-analyzer"),
   ads: document.getElementById("panel-ads"),
   compress: document.getElementById("panel-compress"),
+  creator: document.getElementById("panel-creator"),
 };
 
 // Shared drag overlay
@@ -507,6 +509,9 @@ function switchTab(tabName) {
     requestAnimationFrame(updateAnalyzerPreviewOverlay);
   } else if (tabName === "ads") {
     if (adsState.items.length > 0) renderAdsPreview();
+  } else if (tabName === "creator") {
+    stopAdsGifPreview();
+    if (bannerCreator) requestAnimationFrame(() => bannerCreator.refresh());
   } else {
     stopAdsGifPreview();
   }
@@ -2472,6 +2477,9 @@ for (const pill of compressLevelPills) {
   });
 }
 
+// Tab 6: Visual Static Banner Creator
+const bannerCreator = initBannerCreator({ triggerDownload });
+
 // Window-wide Drag & Drop (routed to the active tab; multiple files auto-open Batch)
 let dragDepth = 0;
 
@@ -2480,6 +2488,7 @@ function getDropOverlayLabel() {
   if (activeTab === "analyzer") return "Solte a imagem para testar necessidade de borda";
   if (activeTab === "ads") return "Solte até 3 peças de Display Ads para padronizar";
   if (activeTab === "compress") return "Solte até 10 imagens para comprimir";
+  if (activeTab === "creator") return "Solte uma imagem para o Criador de Banner";
   return "Solte uma imagem (ou várias para o modo Lote)";
 }
 
@@ -2534,6 +2543,8 @@ window.addEventListener("drop", (e) => {
     addFilesToAds(files);
   } else if (activeTab === "compress") {
     addFilesToCompress(files);
+  } else if (activeTab === "creator") {
+    bannerCreator.handleDroppedFiles(files);
   } else if (files.length > 1) {
     // Automatically switch to Batch mode when dropping multiple images
     switchTab("batch");

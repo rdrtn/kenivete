@@ -14,7 +14,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
   <div class="page-shell">
@@ -74,7 +74,18 @@
         aria-controls="panel-ads"
         data-tab="ads"
       >
-        Corrigir <span class="tab-badge">até 3 formatos</span>
+        Padronizar <span class="tab-badge">até 3</span>
+      </button>
+      <button
+        type="button"
+        class="mode-tab"
+        id="tab-compress"
+        role="tab"
+        aria-selected="false"
+        aria-controls="panel-compress"
+        data-tab="compress"
+      >
+        Comprimir <span class="tab-badge">Tiny</span>
       </button>
     </nav>
 
@@ -548,6 +559,113 @@
           </div>
         </section>
       </div>
+
+      <!-- =============================================================== -->
+      <!-- TAB 5: COMPRIMIR IMAGENS (ESTILO TINYPNG)                       -->
+      <!-- =============================================================== -->
+      <div class="tab-panel" id="panel-compress" role="tabpanel" aria-labelledby="tab-compress" hidden>
+        <div class="compress-level-bar">
+          <span class="control-label">Nível de compressão</span>
+          <div class="anchor-pills" id="compress-level-pills" role="radiogroup" aria-label="Nível de compressão">
+            <button type="button" class="anchor-pill" data-level="high">Alta fidelidade</button>
+            <button type="button" class="anchor-pill is-active" data-level="balanced">Equilibrado (recomendado)</button>
+            <button type="button" class="anchor-pill" data-level="max">Máxima compressão</button>
+          </div>
+        </div>
+
+        <section
+          class="dropzone dropzone-compact"
+          id="compress-dropzone"
+          aria-label="Arraste até 10 imagens para comprimir sem perder qualidade"
+        >
+          <input
+            type="file"
+            id="compress-file-input"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            multiple
+            hidden
+          />
+          <div class="dropzone-inner">
+            <div class="dropzone-icon" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 14h6v6"></path>
+                <path d="M20 10h-6V4"></path>
+                <path d="M14 10l7-7"></path>
+                <path d="M3 21l7-7"></path>
+              </svg>
+            </div>
+            <p class="dropzone-heading">Arraste PNG, JPG, WebP ou GIF animado para comprimir</p>
+            <p class="dropzone-hint">
+              Reduz o máximo de peso possível (PNG-8 inteligente, JPEG perceptual sem metadados e GIF delta) — até 10 imagens por vez
+            </p>
+            <div class="dropzone-actions">
+              <button type="button" class="btn btn-primary" id="compress-upload-btn">
+                Escolher Imagens para Comprimir
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section class="batch-card" id="compress-panel" hidden>
+          <div class="stage-meta">
+            <div class="file-info">
+              <span class="file-name" id="compress-summary-title">Comprimindo…</span>
+              <span class="file-details" id="compress-summary-meta"></span>
+            </div>
+            <div class="stage-meta-actions">
+              <button type="button" class="btn btn-subtle" id="compress-add-btn">
+                + Adicionar
+              </button>
+              <button type="button" class="btn btn-subtle" id="compress-clear-btn">
+                Limpar
+              </button>
+            </div>
+          </div>
+
+          <ul class="batch-list" id="compress-list" aria-label="Resultados da compressão"></ul>
+
+          <div class="batch-footer">
+            <span class="compress-total-savings" id="compress-total-savings"></span>
+            <button type="button" class="btn btn-primary" id="compress-download-all-btn">
+              Baixar Tudo (.zip)
+            </button>
+          </div>
+
+          <div class="status-bar batch-status-bar" id="compress-status-bar" hidden aria-live="polite">
+            <div class="progress-track" id="compress-progress-track">
+              <div class="progress-fill" id="compress-progress-fill"></div>
+            </div>
+            <span class="status-text" id="compress-status-text"></span>
+          </div>
+        </section>
+
+        <!-- Side-by-side Before/After Quality Inspector -->
+        <section class="stage-card compress-compare-card" id="compress-compare-card" hidden>
+          <div class="stage-meta">
+            <div class="file-info">
+              <span class="file-name" id="compress-compare-name">Comparação visual</span>
+              <span class="file-details" id="compress-compare-meta"></span>
+            </div>
+            <button type="button" class="btn btn-subtle" id="compress-compare-close-btn">
+              Fechar comparação
+            </button>
+          </div>
+          <div class="compare-grid">
+            <div class="compare-pane">
+              <span class="compare-label" id="compress-orig-label">Original</span>
+              <div class="compare-stage">
+                <img id="compress-orig-img" alt="Imagem original" />
+              </div>
+            </div>
+            <div class="compare-pane">
+              <span class="compare-label is-compressed" id="compress-new-label">Comprimida</span>
+              <div class="compare-stage">
+                <img id="compress-new-img" alt="Imagem comprimida" />
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
     </main>
 
     <div class="drag-overlay" id="drag-overlay" hidden aria-hidden="true">
@@ -555,6 +673,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=5"></script>
+  <script type="module" src="app.js?v=6"></script>
 </body>
 </html>

@@ -54,7 +54,7 @@ body {
 }
 
 .page-shell {
-  max-width: 880px;
+  max-width: 960px;
   margin: 0 auto;
   padding: 36px 20px 56px;
 }
@@ -533,7 +533,7 @@ body {
 .mode-tabs {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
   padding: 5px;
   margin-bottom: 20px;
   background: var(--surface-subtle);
@@ -544,14 +544,14 @@ body {
 .mode-tab {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 8px 14px;
+  gap: 6px;
+  padding: 8px 11px;
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink-muted);
   font-family: inherit;
-  font-size: 0.87rem;
+  font-size: 0.84rem;
   font-weight: 500;
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
@@ -1380,6 +1380,290 @@ body {
   box-shadow: var(--shadow-md);
 }
 
+/* Tab 6: Visual Static Banner Creator */
+.creator-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.creator-preset-wrap {
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.creator-stage-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.creator-layer-bar {
+  background: var(--surface-tint);
+}
+
+.creator-layer-selector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.anchor-pill:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.creator-stage {
+  padding: 26px 20px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 220px;
+  background-color: #ebf1f2;
+  background-image:
+    linear-gradient(45deg, #dfe9ea 25%, transparent 25%),
+    linear-gradient(-45deg, #dfe9ea 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #dfe9ea 75%),
+    linear-gradient(-45deg, transparent 75%, #dfe9ea 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  border-bottom-left-radius: var(--radius-lg);
+  border-bottom-right-radius: var(--radius-lg);
+}
+
+.creator-canvas-frame {
+  display: inline-block;
+  max-width: 100%;
+  line-height: 0;
+  box-shadow: 0 12px 32px -12px rgba(17, 28, 30, 0.28), 0 0 0 1px rgba(17, 28, 30, 0.08);
+  background: #ffffff;
+}
+
+.creator-canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  touch-action: none;
+  user-select: none;
+}
+
+.creator-stage-hint {
+  margin: 0;
+  font-size: 0.77rem;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.creator-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 10px 14px 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-tint);
+}
+
+.creator-subtab {
+  padding: 9px 14px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-top-left-radius: var(--radius-sm);
+  border-top-right-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  margin-bottom: -1px;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.creator-subtab:hover {
+  color: var(--ink);
+}
+
+.creator-subtab.is-active {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  border-color: var(--border);
+}
+
+.creator-inspector-body {
+  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.creator-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.creator-media-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.creator-box {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.creator-upload-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.btn-compact {
+  padding: 9px 14px;
+  font-size: 0.84rem;
+}
+
+.creator-file-name {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+  flex: 1 1 140px;
+}
+
+.creator-inline-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.creator-overlay-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.creator-range {
+  height: 28px;
+}
+
+.creator-range-with-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.creator-color-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.creator-scrim-grid {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.4fr) auto minmax(160px, 1fr);
+  gap: 14px;
+  align-items: end;
+}
+
+.creator-select-plain {
+  padding: 0 28px 0 12px;
+}
+
+.creator-swatch-lg {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: var(--radius-sm);
+}
+
+.creator-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  resize: vertical;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.creator-textarea:focus {
+  outline: none;
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px rgba(17, 28, 30, 0.09);
+}
+
+.creator-text-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  align-items: end;
+}
+
+.creator-align-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  padding-top: 4px;
+}
+
+.creator-cta-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.creator-input-padded {
+  padding: 0 12px;
+}
+
+.creator-border-select {
+  width: auto;
+  height: 34px;
+  padding: 0 24px 0 10px;
+  font-size: 0.82rem;
+}
+
+.creator-export-footer {
+  margin-top: 2px;
+}
+
+@media (max-width: 780px) {
+  .creator-media-grid,
+  .creator-text-grid,
+  .creator-scrim-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 680px) {
   .sides-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1387,7 +1671,8 @@ body {
 
   .preset-grid,
   .fit-mode-grid,
-  .compare-grid {
+  .compare-grid,
+  .creator-inline-grid {
     grid-template-columns: 1fr;
   }
 }

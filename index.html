@@ -15,7 +15,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Montserrat:wght@500;700;800&family=Oswald:wght@500;700&family=Playfair+Display:wght@600;700&family=Poppins:wght@500;700;800&family=Roboto:wght@400;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=10" />
 </head>
 <body>
   <div class="page-shell">
@@ -1179,6 +1179,38 @@
                     </div>
                   </div>
                 </div>
+
+                <!-- Brand Color Wheel & Harmonies (revealed automatically when a logo is uploaded) -->
+                <div class="creator-box harmony-card" id="creator-harmony-card" hidden>
+                  <div class="harmony-header">
+                    <div class="harmony-title-group">
+                      <span class="control-label">Círculo cromático da marca</span>
+                      <span class="creator-rule-hint" id="creator-harmony-hint">
+                        Clique em uma harmonia abaixo para aplicar automaticamente no Shape, Texto e Botão CTA.
+                      </span>
+                    </div>
+                    <div class="anchor-pills" id="creator-harmony-surface-pills" role="group" aria-label="Fundo do shape">
+                      <button type="button" class="anchor-pill is-active" data-surface="brand">Shape colorido</button>
+                      <button type="button" class="anchor-pill" data-surface="light">Shape claro</button>
+                    </div>
+                  </div>
+
+                  <div class="harmony-layout">
+                    <div class="harmony-wheel-col">
+                      <div
+                        class="color-wheel-wrap"
+                        id="creator-color-wheel-wrap"
+                        title="Clique no anel do círculo cromático para girar o matiz base"
+                      ></div>
+                      <div class="logo-swatches-wrap">
+                        <span class="control-label">Cores do logotipo</span>
+                        <div class="logo-swatches" id="creator-logo-swatches"></div>
+                      </div>
+                    </div>
+
+                    <div class="harmony-grid" id="creator-harmony-grid" role="group" aria-label="Harmonias cromáticas"></div>
+                  </div>
+                </div>
               </div>
 
               <!-- Subtab 2: Text & Typography -->
@@ -1380,6 +1412,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=9"></script>
+  <script type="module" src="app.js?v=10"></script>
 </body>
 </html>

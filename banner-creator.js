@@ -20,6 +20,13 @@ import {
   optimizeStaticJpg,
 } from "./display-ads.js";
 import { analyzeBorderNeedFromRgba } from "./border-analyzer.js";
+import {
+  extractLogoPalette,
+  generateBannerHarmonies,
+  buildColorWheelSvg,
+  hexToHsl,
+  hslToHex,
+} from "./color-harmony.js";
 
 // ---------------------------------------------------------------------------
 // Constants & Specs
@@ -380,6 +387,14 @@ export function initBannerCreator({ triggerDownload }) {
   const logoRuleHintEl = document.getElementById("creator-logo-rule-hint");
   const logoResetBtn = document.getElementById("creator-logo-reset-btn");
 
+  // 3b. Brand Color Wheel & Harmonies controls
+  const harmonyCardEl = document.getElementById("creator-harmony-card");
+  const colorWheelWrapEl = document.getElementById("creator-color-wheel-wrap");
+  const logoSwatchesEl = document.getElementById("creator-logo-swatches");
+  const harmonySurfacePills = Array.from(document.querySelectorAll("#creator-harmony-surface-pills .anchor-pill"));
+  const harmonyHintEl = document.getElementById("creator-harmony-hint");
+  const harmonyGridEl = document.getElementById("creator-harmony-grid");
+
   // 4. Optional Reading Scrim / Gradient controls
   const scrimSelect = document.getElementById("creator-scrim-type");
   const scrimColorPicker = document.getElementById("creator-scrim-color");
@@ -465,6 +480,10 @@ export function initBannerCreator({ triggerDownload }) {
     overlayOpacity: 1.0,
 
     logoImage: null, // { img, url, name }
+    brandPalette: null,
+    harmonyBaseHex: "#7f0003",
+    harmonySurfaceMode: "brand", // 'brand' | 'light'
+    activeHarmonyId: null,
 
     scrimColor: "#0b1416",
     scrimOpacity: 0.45,
@@ -1486,6 +1505,156 @@ export function initBannerCreator({ triggerDownload }) {
     }
   }
 
+  // -------------------------------------------------------------------------
+  // Brand Color Wheel & 1-Click Harmony Application
+  // -------------------------------------------------------------------------
+
+  function applyHarmonyScheme(scheme, announce = true) {
+    if (!scheme) return;
+    state.activeHarmonyId = scheme.id;
+    // Switch to preset shape automatically if overlay was disabled so user sees the shape color right away
+    if (state.overlayKind === "none") {
+      state.overlayKind = "shape";
+    }
+    state.overlayShapeColor = scheme.shapeColor;
+    state.textColor = scheme.textColor;
+    state.ctaBg = scheme.ctaBg;
+    state.ctaColor = scheme.ctaColor;
+
+    syncControlsFromState();
+    renderHarmonyPanel();
+    renderStage();
+    if (announce) {
+      showStatus(
+        `Paleta "${scheme.name}" aplicada no Shape (${scheme.shapeColor.toUpperCase()}), Texto e Botão CTA.`,
+        false,
+        true
+      );
+    }
+  }
+
+  function renderHarmonyPanel() {
+    if (!harmonyCardEl) return;
+    if (!state.logoImage || !state.brandPalette) {
+      harmonyCardEl.hidden = true;
+      return;
+    }
+
+    harmonyCardEl.hidden = false;
+    const palette = state.brandPalette;
+    const secondaryHex =
+      palette.swatches.find((s) => s.hex.toLowerCase() !== state.harmonyBaseHex.toLowerCase())?.hex ||
+      palette.secondaryHex;
+
+    const harmonies = generateBannerHarmonies(state.harmonyBaseHex, {
+      secondaryHex,
+      surfaceMode: state.harmonySurfaceMode,
+    });
+
+    const activeScheme = harmonies.find((h) => h.id === state.activeHarmonyId) || harmonies[1];
+    const baseHsl = hexToHsl(state.harmonyBaseHex);
+
+    // 1. Interactive SVG Color Wheel
+    if (colorWheelWrapEl) {
+      colorWheelWrapEl.innerHTML = buildColorWheelSvg(baseHsl.h, activeScheme.wheelHues);
+    }
+
+    // 2. Extracted Logo Swatches (user can pick which brand color drives the wheel)
+    if (logoSwatchesEl) {
+      logoSwatchesEl.innerHTML = palette.swatches
+        .map((sw) => {
+          const isActive = sw.hex.toLowerCase() === state.harmonyBaseHex.toLowerCase();
+          return `
+            <button
+              type="button"
+              class="logo-swatch-btn ${isActive ? "is-active" : ""}"
+              data-swatch="${sw.hex}"
+              title="Usar ${sw.hex.toUpperCase()} como cor base"
+              aria-label="Usar cor ${sw.hex.toUpperCase()}"
+            >
+              <span class="logo-swatch-dot" style="background:${sw.hex}"></span>
+              <span class="mono">${sw.hex.toUpperCase()}</span>
+            </button>
+          `;
+        })
+        .join("");
+
+      for (const btn of logoSwatchesEl.querySelectorAll("[data-swatch]")) {
+        btn.addEventListener("click", () => {
+          state.harmonyBaseHex = btn.dataset.swatch;
+          const nextHarmonies = generateBannerHarmonies(state.harmonyBaseHex, {
+            secondaryHex:
+              palette.swatches.find((s) => s.hex.toLowerCase() !== state.harmonyBaseHex.toLowerCase())?.hex ||
+              null,
+            surfaceMode: state.harmonySurfaceMode,
+          });
+          if (state.activeHarmonyId) {
+            const matching = nextHarmonies.find((h) => h.id === state.activeHarmonyId) || nextHarmonies[0];
+            applyHarmonyScheme(matching, true);
+          } else {
+            renderHarmonyPanel();
+          }
+        });
+      }
+    }
+
+    // 3. Surface mode pills (Shape colorido vs Shape claro)
+    for (const pill of harmonySurfacePills) {
+      pill.classList.toggle("is-active", pill.dataset.surface === state.harmonySurfaceMode);
+    }
+
+    if (harmonyHintEl) {
+      if (palette.isAchromatic) {
+        harmonyHintEl.textContent =
+          "Logotipo neutro detectado — clique no círculo cromático para escolher um matiz ou aplique uma paleta abaixo.";
+      } else if (palette.recommendedSurface === "light") {
+        harmonyHintEl.textContent =
+          "Logotipo escuro detectado: o modo \"Shape claro\" dá mais destaque à marca. Clique em qualquer harmonia para aplicar.";
+      } else {
+        harmonyHintEl.textContent =
+          "Clique em uma harmonia abaixo para aplicar automaticamente no Shape, Texto e Botão CTA (contraste WCAG garantido).";
+      }
+    }
+
+    // 4. 6 Clickable Harmony Cards
+    if (harmonyGridEl) {
+      harmonyGridEl.innerHTML = harmonies
+        .map((h) => {
+          const isActive = h.id === state.activeHarmonyId;
+          return `
+            <button type="button" class="harmony-option ${isActive ? "is-active" : ""}" data-harmony="${h.id}">
+              <div class="harmony-option-head">
+                <span class="harmony-option-title">${h.name}</span>
+                <span class="harmony-angle-tag">${h.angleLabel}</span>
+              </div>
+              <div class="harmony-preview-row" aria-hidden="true">
+                <span class="harmony-chip" title="Shape: ${h.shapeColor.toUpperCase()}">
+                  <i class="harmony-dot" style="background:${h.shapeColor}"></i>
+                  <span>Shape</span>
+                </span>
+                <span class="harmony-chip" title="Texto: ${h.textColor.toUpperCase()}">
+                  <i class="harmony-dot" style="background:${h.textColor}"></i>
+                  <span>Texto</span>
+                </span>
+                <span class="harmony-chip" title="CTA: ${h.ctaBg.toUpperCase()}">
+                  <i class="harmony-dot" style="background:${h.ctaBg}"></i>
+                  <span>CTA</span>
+                </span>
+              </div>
+            </button>
+          `;
+        })
+        .join("");
+
+      for (const btn of harmonyGridEl.querySelectorAll("[data-harmony]")) {
+        btn.addEventListener("click", () => {
+          const picked = harmonies.find((h) => h.id === btn.dataset.harmony);
+          if (picked) applyHarmonyScheme(picked, true);
+        });
+      }
+    }
+  }
+
   async function loadLogoFile(file) {
     if (!file || !file.type.startsWith("image/")) return;
     try {
@@ -1493,10 +1662,23 @@ export function initBannerCreator({ triggerDownload }) {
       if (state.logoImage?.url) URL.revokeObjectURL(state.logoImage.url);
       state.logoImage = loaded;
       applyDefaultLogoAcrossPresets(loaded.img);
+
+      // Extract brand colors from uploaded logo for Color Wheel suggestions
+      const palette = extractLogoPalette(loaded.img, 5);
+      state.brandPalette = palette;
+      state.harmonyBaseHex = palette.primaryHex;
+      state.harmonySurfaceMode = palette.recommendedSurface;
+      state.activeHarmonyId = null;
+
       selectLayer("logo", false);
       syncControlsFromState();
+      renderHarmonyPanel();
       renderStage();
-      showStatus(`Logotipo carregado e posicionado automaticamente: ${file.name}`);
+      showStatus(
+        `Logotipo carregado (${palette.swatches.length} cor(es) da marca detectadas) — escolha uma harmonia no Círculo Cromático!`,
+        false,
+        true
+      );
     } catch (err) {
       showStatus(err.message, true);
     }
@@ -2033,10 +2215,65 @@ export function initBannerCreator({ triggerDownload }) {
   logoRemoveBtn.addEventListener("click", () => {
     if (state.logoImage?.url) URL.revokeObjectURL(state.logoImage.url);
     state.logoImage = null;
+    state.brandPalette = null;
+    state.activeHarmonyId = null;
     if (state.selectedLayer === "logo") state.selectedLayer = "text";
     syncControlsFromState();
+    renderHarmonyPanel();
     renderStage();
   });
+
+  // 3b. Brand Color Wheel & Harmonies events
+  for (const pill of harmonySurfacePills) {
+    pill.addEventListener("click", () => {
+      const nextMode = pill.dataset.surface;
+      if (nextMode === state.harmonySurfaceMode) return;
+      state.harmonySurfaceMode = nextMode;
+      if (state.activeHarmonyId && state.brandPalette) {
+        const secondaryHex =
+          state.brandPalette.swatches.find(
+            (s) => s.hex.toLowerCase() !== state.harmonyBaseHex.toLowerCase()
+          )?.hex || state.brandPalette.secondaryHex;
+        const nextHarmonies = generateBannerHarmonies(state.harmonyBaseHex, {
+          secondaryHex,
+          surfaceMode: state.harmonySurfaceMode,
+        });
+        const match = nextHarmonies.find((h) => h.id === state.activeHarmonyId) || nextHarmonies[0];
+        applyHarmonyScheme(match, true);
+      } else {
+        renderHarmonyPanel();
+      }
+    });
+  }
+
+  if (colorWheelWrapEl) {
+    colorWheelWrapEl.addEventListener("click", (e) => {
+      if (!state.brandPalette) return;
+      const svg = colorWheelWrapEl.querySelector("svg");
+      if (!svg) return;
+      const rect = svg.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = e.clientX - cx;
+      const dy = e.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      // Respond to clicks on the color wheel ring
+      if (dist < rect.width * 0.2 || dist > rect.width * 0.52) return;
+      const deg = ((Math.atan2(dy, dx) * 180) / Math.PI + 90 + 360) % 360;
+      const curHsl = hexToHsl(state.harmonyBaseHex);
+      state.harmonyBaseHex = hslToHex(deg, Math.max(curHsl.s, 0.72), clamp(curHsl.l, 0.36, 0.52));
+      if (state.activeHarmonyId) {
+        const nextHarmonies = generateBannerHarmonies(state.harmonyBaseHex, {
+          secondaryHex: state.brandPalette.secondaryHex,
+          surfaceMode: state.harmonySurfaceMode,
+        });
+        const match = nextHarmonies.find((h) => h.id === state.activeHarmonyId) || nextHarmonies[0];
+        applyHarmonyScheme(match, true);
+      } else {
+        renderHarmonyPanel();
+      }
+    });
+  }
   logoScaleRange.addEventListener("input", () => {
     if (!state.logoImage) return;
     const pct = clamp(Number(logoScaleRange.value), 20, 100);

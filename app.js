@@ -40,7 +40,12 @@ const DEFAULT_BATCH_COLOR_HEX = "#808080";
 // DOM References
 // ---------------------------------------------------------------------------
 
-// Tabs
+// Home Hub & Tabs
+const homeHub = document.getElementById("home-hub");
+const modeTabsWrap = document.getElementById("mode-tabs-wrap");
+const brandHomeBtn = document.getElementById("brand-home-btn");
+const backHomeBtn = document.getElementById("back-home-btn");
+const homeFeatureCards = Array.from(document.querySelectorAll(".feature-card"));
 const tabButtons = Array.from(document.querySelectorAll(".mode-tab"));
 const tabPanels = {
   single: document.getElementById("panel-single"),
@@ -187,7 +192,7 @@ const compressNewImg = document.getElementById("compress-new-img");
 // Application State
 // ---------------------------------------------------------------------------
 
-let activeTab = "single";
+let activeTab = null;
 
 const state = {
   file: null,
@@ -484,12 +489,31 @@ function formatImageMeta(item) {
 }
 
 // ---------------------------------------------------------------------------
-// Mode Tab Switching
+// Home Hub & Mode Tab Switching
 // ---------------------------------------------------------------------------
+
+function openHome() {
+  activeTab = null;
+  stopAdsGifPreview();
+
+  if (homeHub) homeHub.hidden = false;
+  if (modeTabsWrap) modeTabsWrap.hidden = true;
+
+  for (const btn of tabButtons) {
+    btn.classList.remove("is-active");
+    btn.setAttribute("aria-selected", "false");
+  }
+  for (const panel of Object.values(tabPanels)) {
+    if (panel) panel.hidden = true;
+  }
+}
 
 function switchTab(tabName) {
   if (!tabPanels[tabName]) return;
   activeTab = tabName;
+
+  if (homeHub) homeHub.hidden = true;
+  if (modeTabsWrap) modeTabsWrap.hidden = false;
 
   for (const btn of tabButtons) {
     const isActive = btn.dataset.tab === tabName;
@@ -498,7 +522,7 @@ function switchTab(tabName) {
   }
 
   for (const [key, panel] of Object.entries(tabPanels)) {
-    panel.hidden = key !== tabName;
+    if (panel) panel.hidden = key !== tabName;
   }
 
   if (tabName === "single") {
@@ -519,6 +543,18 @@ function switchTab(tabName) {
 
 for (const btn of tabButtons) {
   btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+}
+
+for (const card of homeFeatureCards) {
+  card.addEventListener("click", () => switchTab(card.dataset.openTab));
+}
+
+if (brandHomeBtn) {
+  brandHomeBtn.addEventListener("click", openHome);
+}
+
+if (backHomeBtn) {
+  backHomeBtn.addEventListener("click", openHome);
 }
 
 // ---------------------------------------------------------------------------
@@ -2550,6 +2586,7 @@ window.addEventListener("drop", (e) => {
     switchTab("batch");
     addFilesToBatch(files);
   } else {
+    if (activeTab !== "single") switchTab("single");
     loadImageFile(files[0]);
   }
 });

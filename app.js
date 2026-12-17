@@ -20,7 +20,7 @@ import {
   adaptAnimatedGifToPreset,
 } from "./display-ads.js";
 import { compressImageFile } from "./image-compressor.js";
-import { initBannerCreator } from "./banner-creator.js";
+import { initBannerCreator } from "./banner-creator.js?v=11";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -2598,3 +2598,71 @@ const resizeObserver = new ResizeObserver(() => {
 });
 resizeObserver.observe(previewImg);
 resizeObserver.observe(analyzerPreviewImg);
+
+// Bottom-right version + live latest GitHub commit + date tag
+const APP_VERSION = "v1.11";
+const VERSION_CACHE_KEY = "kenivete_latest_commit_v1";
+
+function formatCommitDateBR(isoString) {
+  const d = new Date(isoString);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
+async function initVersionTag() {
+  const tagEl = document.getElementById("app-version-tag");
+  if (!tagEl) return;
+
+  const renderTag = ({ sha, dateStr }) => {
+    const shortSha = sha ? sha.slice(0, 7) : "";
+    const parts = [APP_VERSION];
+    if (shortSha) parts.push(shortSha);
+    if (dateStr) parts.push(dateStr);
+    tagEl.textContent = parts.join(" · ");
+    if (sha) {
+      tagEl.href = `https://github.com/rdrtn/kenivete/commit/${sha}`;
+      tagEl.title = `Kenivete ${APP_VERSION} — Commit ${shortSha} (${dateStr})`;
+    }
+  };
+
+  try {
+    const cachedRaw = sessionStorage.getItem(VERSION_CACHE_KEY);
+    if (cachedRaw) {
+      const cached = JSON.parse(cachedRaw);
+      if (cached && Date.now() - cached.ts < 5 * 60 * 1000) {
+        renderTag(cached);
+        return;
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+
+  try {
+    const resp = await fetch("https://api.github.com/repos/rdrtn/kenivete/commits/main", {
+      headers: { Accept: "application/vnd.github+json" },
+    });
+    if (!resp.ok) return;
+    const data = await resp.json();
+    const sha = typeof data?.sha === "string" ? data.sha : "";
+    const iso = data?.commit?.committer?.date || data?.commit?.author?.date || "";
+    const dateStr = formatCommitDateBR(iso);
+    if (sha) {
+      const info = { sha, dateStr, ts: Date.now() };
+      renderTag(info);
+      try {
+        sessionStorage.setItem(VERSION_CACHE_KEY, JSON.stringify(info));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  } catch {
+    // Keep static fallback text already rendered in HTML
+  }
+}
+
+initVersionTag();

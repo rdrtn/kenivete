@@ -1874,8 +1874,195 @@ body {
   color: var(--ink-muted);
 }
 
+/* Brand Color Wheel & Harmonies Card */
+.harmony-card {
+  background: var(--surface-tint);
+  gap: 14px;
+}
+
+.harmony-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.harmony-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 260px;
+}
+
+.harmony-layout {
+  display: grid;
+  grid-template-columns: 205px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.harmony-wheel-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.color-wheel-wrap {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.color-wheel-svg {
+  display: block;
+  width: 124px;
+  height: 124px;
+  transition: transform 180ms ease;
+}
+
+.color-wheel-wrap:hover .color-wheel-svg {
+  transform: scale(1.03);
+}
+
+.logo-swatches-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.logo-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.logo-swatch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--ink-muted);
+  font-size: 0.7rem;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
+
+.logo-swatch-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--ink);
+  transform: translateY(-1px);
+}
+
+.logo-swatch-btn.is-active {
+  border-color: var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 0 0 2px rgba(17, 28, 30, 0.09);
+}
+
+.logo-swatch-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid rgba(17, 28, 30, 0.18);
+  flex: 0 0 auto;
+}
+
+.harmony-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.harmony-option {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 160ms ease,
+    border-color 140ms ease,
+    box-shadow 160ms ease;
+}
+
+.harmony-option:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.harmony-option.is-active {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px rgba(17, 28, 30, 0.1);
+}
+
+.harmony-option-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.harmony-option-title {
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.harmony-angle-tag {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 500;
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: var(--surface-subtle);
+  color: var(--ink-muted);
+}
+
+.harmony-preview-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.harmony-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+}
+
+.harmony-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid rgba(17, 28, 30, 0.2);
+  display: inline-block;
+  flex: 0 0 auto;
+}
+
 @media (max-width: 860px) {
-  .home-grid {
+  .home-grid,
+  .harmony-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -1883,7 +2070,8 @@ body {
 @media (max-width: 780px) {
   .creator-media-grid,
   .creator-text-grid,
-  .creator-scrim-grid {
+  .creator-scrim-grid,
+  .harmony-layout {
     grid-template-columns: 1fr;
   }
 }
@@ -1896,7 +2084,8 @@ body {
   .preset-grid,
   .fit-mode-grid,
   .compare-grid,
-  .creator-inline-grid {
+  .creator-inline-grid,
+  .harmony-grid {
     grid-template-columns: 1fr;
   }
 }

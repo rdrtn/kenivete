@@ -6,15 +6,12 @@
  *  - Retângulo Médio: 300 × 250 px (<= 150 KB JPG)
  *  - Mobile:          320 × 100 px (<= 150 KB JPG)
  *
- * Features:
- *  - Hybrid editing: smart per-format initial layouts + free canvas drag & resize
- *  - Magnetic snap guides (center X/Y, safe margins, text/CTA alignment)
- *  - Keyboard pixel nudging (1px / 10px with Shift)
- *  - Flexible overlay: fullscreen mask or movable/resizable element, behind or above text
- *  - Optional reading scrim / directional gradient
- *  - Multi-line text with curated Google Fonts + local FontFace (.ttf/.otf/.woff2) upload
- *  - Customizable CTA button ("CLIQUE AQUI")
- *  - Automatic JPG weight optimization within preset limits + optional 1px inner border
+ * Composition Order (bottom to top):
+ *  1. Solid backdrop + Main Image (cover, zoom, pan)
+ *  2. Optional Reading Scrim / Gradient
+ *  3. Overlay (Preset colorable SVG vector shape per format OR custom uploaded PNG)
+ *  4. Top elements: Headline Text, CTA Button, Client Logo, Merchan Badge
+ *  5. Optional 1px inner border
  */
 
 import {
@@ -25,8 +22,29 @@ import {
 import { analyzeBorderNeedFromRgba } from "./border-analyzer.js";
 
 // ---------------------------------------------------------------------------
-// Constants & Default Per-Format Layouts
+// Constants & Specs
 // ---------------------------------------------------------------------------
+
+const MERCHAN_FALLBACK_DATA_URI = "data:image/png;base64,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";
+
+const MERCHAN_SPECS = {
+  billboard: { w: 68, h: 68, right: 8, bottom: 8 },
+  mrec: { w: 68, h: 68, right: 8, bottom: 8 },
+  mobile: { w: 52, h: 52, right: 8, bottom: 25 },
+};
+
+const LOGO_SPECS = {
+  billboard: { maxW: 340, maxH: 160, marginLeft: 50, vAlign: "center", marginTop: 0 },
+  mrec: { maxW: 100, maxH: 100, marginLeft: 15, vAlign: "top", marginTop: 20 },
+  mobile: { maxW: 70, maxH: 76, marginLeft: 10, vAlign: "center", marginTop: 0 },
+};
+
+// Exact vector curve definitions fitted to bill.svg, retangulo.svg, and mobile.svg
+const OVERLAY_SHAPES = {
+  billboard: { kind: "concave-arc", cx: 892.0, cy: 125.0, r: 236.5 },
+  mrec: { kind: "concave-arc", cx: 402.0, cy: 125.0, r: 247.0 },
+  mobile: { kind: "full-rect" },
+};
 
 const BUILTIN_FONTS = [
   { id: "Inter", label: "Inter (Sans moderna)", stack: '"Inter", sans-serif' },
@@ -54,19 +72,24 @@ function createDefaultLayoutForPreset(presetId) {
       bgOffsetX: 0,
       bgOffsetY: 0,
       bgZoom: 1,
-      overlayX: 150,
-      overlayY: 70,
+      overlayX: 140,
+      overlayY: 60,
       overlayW: 120,
       overlayH: 120,
-      textX: 20,
-      textY: 32,
-      textMaxWidth: 260,
-      textFontSize: 24,
-      ctaX: 20,
-      ctaY: 186,
-      ctaFontSize: 13,
-      ctaSize: "medium",
-      scrimType: "bottom",
+      logoX: 15,
+      logoY: 20,
+      logoW: 100,
+      logoH: 50,
+      logoScalePct: 100,
+      textX: 15,
+      textY: 92,
+      textMaxWidth: 142,
+      textFontSize: 17,
+      ctaX: 15,
+      ctaY: 196,
+      ctaFontSize: 11,
+      ctaSize: "compact",
+      scrimType: "none",
     };
   }
   if (presetId === "mobile") {
@@ -78,15 +101,20 @@ function createDefaultLayoutForPreset(presetId) {
       overlayY: 14,
       overlayW: 72,
       overlayH: 72,
-      textX: 14,
-      textY: 16,
-      textMaxWidth: 180,
-      textFontSize: 16,
-      ctaX: 206,
-      ctaY: 33,
-      ctaFontSize: 11,
+      logoX: 10,
+      logoY: 22,
+      logoW: 70,
+      logoH: 56,
+      logoScalePct: 100,
+      textX: 90,
+      textY: 14,
+      textMaxWidth: 160,
+      textFontSize: 13,
+      ctaX: 90,
+      ctaY: 62,
+      ctaFontSize: 10,
       ctaSize: "compact",
-      scrimType: "left",
+      scrimType: "none",
     };
   }
   // Default: billboard (970 x 250)
@@ -98,15 +126,20 @@ function createDefaultLayoutForPreset(presetId) {
     overlayY: 35,
     overlayW: 240,
     overlayH: 180,
-    textX: 44,
-    textY: 48,
-    textMaxWidth: 520,
-    textFontSize: 34,
-    ctaX: 44,
-    ctaY: 174,
+    logoX: 50,
+    logoY: 45,
+    logoW: 160,
+    logoH: 160,
+    logoScalePct: 100,
+    textX: 250,
+    textY: 42,
+    textMaxWidth: 385,
+    textFontSize: 26,
+    ctaX: 250,
+    ctaY: 176,
     ctaFontSize: 14,
     ctaSize: "medium",
-    scrimType: "left",
+    scrimType: "none",
   };
 }
 
@@ -136,12 +169,7 @@ function normalizeHex(raw, fallback = "#000000") {
   if (!s.startsWith("#")) s = "#" + s;
   if (/^#[0-9a-fA-F]{6}$/.test(s)) return s.toLowerCase();
   if (/^#[0-9a-fA-F]{3}$/.test(s)) {
-    return (
-      "#" +
-      s[1] + s[1] +
-      s[2] + s[2] +
-      s[3] + s[3]
-    ).toLowerCase();
+    return ("#" + s[1] + s[1] + s[2] + s[2] + s[3] + s[3]).toLowerCase();
   }
   return fallback;
 }
@@ -184,6 +212,20 @@ function loadImageFromFile(file) {
   });
 }
 
+function loadMerchanImage() {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => {
+      const fallback = new Image();
+      fallback.onload = () => resolve(fallback);
+      fallback.onerror = () => resolve(null);
+      fallback.src = MERCHAN_FALLBACK_DATA_URI;
+    };
+    img.src = "merchan.png";
+  });
+}
+
 function wrapTextLines(ctx, text, maxWidth) {
   const paragraphs = String(text || "").split(/\r?\n/);
   const lines = [];
@@ -206,7 +248,6 @@ function wrapTextLines(ctx, text, maxWidth) {
           lines.push(current);
           current = word;
         } else {
-          // Single word wider than maxWidth: break by character
           let chunk = "";
           for (const ch of word) {
             if (ctx.measureText(chunk + ch).width <= safeMaxW || !chunk) {
@@ -226,18 +267,62 @@ function wrapTextLines(ctx, text, maxWidth) {
   return lines.length > 0 ? lines : [""];
 }
 
+/**
+ * Computes the automatic logo dimensions and position according to each format's rules:
+ *  - Billboard: max height 160px, vertically centered, 50px from left edge
+ *  - Retângulo Médio: max width 100px, top-left (15px left, 20px top)
+ *  - Mobile: max width 70px, vertically centered, 10px from left edge
+ */
+function computeLogoDefaultGeometry(img, presetId, scalePct = 100) {
+  const preset = getPresetById(presetId);
+  const spec = LOGO_SPECS[presetId] || LOGO_SPECS.billboard;
+  const natW = Math.max(1, img.naturalWidth || img.width || 100);
+  const natH = Math.max(1, img.naturalHeight || img.height || 100);
+  const aspect = natW / natH;
+  const factor = clamp(scalePct, 20, 100) / 100;
+
+  let w;
+  let h;
+  if (presetId === "billboard") {
+    // Billboard rule: driven by max height 160px
+    h = spec.maxH * factor;
+    w = h * aspect;
+    if (w > spec.maxW * factor) {
+      w = spec.maxW * factor;
+      h = w / aspect;
+    }
+  } else {
+    // Retângulo Médio (maxW 100) & Mobile (maxW 70): driven by max width
+    w = spec.maxW * factor;
+    h = w / aspect;
+    if (h > spec.maxH * factor) {
+      h = spec.maxH * factor;
+      w = h * aspect;
+    }
+  }
+
+  const rw = Math.max(12, Math.round(w));
+  const rh = Math.max(12, Math.round(h));
+  const x = spec.marginLeft;
+  const y =
+    spec.vAlign === "center"
+      ? Math.round((preset.height - rh) / 2)
+      : spec.marginTop;
+
+  return { x, y, w: rw, h: rh };
+}
+
 // ---------------------------------------------------------------------------
 // Main Controller Factory
 // ---------------------------------------------------------------------------
 
 /**
- * Initializes the Tab 6 Visual Static Banner Creator.
+ * Initializes the Visual Static Banner Creator (Tab 6).
  *
  * @param {object} opts
  * @param {(blob: Blob, filename: string) => void} opts.triggerDownload
  */
 export function initBannerCreator({ triggerDownload }) {
-  // DOM references
   const presetGridEl = document.getElementById("creator-preset-grid");
   const stageCanvas = document.getElementById("creator-canvas");
   const layerPills = Array.from(document.querySelectorAll("#creator-layer-pills .anchor-pill"));
@@ -248,11 +333,12 @@ export function initBannerCreator({ triggerDownload }) {
     cta: document.getElementById("creator-pane-cta"),
   };
 
+  const merchanCheckbox = document.getElementById("creator-merchan-enabled");
   const resetLayoutBtn = document.getElementById("creator-reset-layout-btn");
   const showGuidesCheckbox = document.getElementById("creator-show-guides");
   const canvasMetaEl = document.getElementById("creator-canvas-meta");
 
-  // Media & Background controls
+  // 1. Main Image & Background controls
   const bgFileInput = document.getElementById("creator-bg-input");
   const bgUploadBtn = document.getElementById("creator-bg-upload-btn");
   const bgRemoveBtn = document.getElementById("creator-bg-remove-btn");
@@ -262,14 +348,20 @@ export function initBannerCreator({ triggerDownload }) {
   const bgCenterBtn = document.getElementById("creator-bg-center-btn");
   const bgColorPicker = document.getElementById("creator-bg-color");
 
-  // Overlay controls
+  // 2. Overlay controls (None / Preset Shape / Uploaded PNG)
+  const overlayKindPills = Array.from(document.querySelectorAll("#creator-overlay-kind-pills .anchor-pill"));
+  const overlayShapeBox = document.getElementById("creator-overlay-shape-box");
+  const overlayShapeColorPicker = document.getElementById("creator-overlay-shape-color");
+  const overlayShapeColorHex = document.getElementById("creator-overlay-shape-hex");
+  const overlayShapeOpacityRange = document.getElementById("creator-overlay-shape-opacity");
+  const overlayShapeOpacityVal = document.getElementById("creator-overlay-shape-opacity-val");
+  const overlayImageBox = document.getElementById("creator-overlay-image-box");
   const overlayFileInput = document.getElementById("creator-overlay-input");
   const overlayUploadBtn = document.getElementById("creator-overlay-upload-btn");
   const overlayRemoveBtn = document.getElementById("creator-overlay-remove-btn");
   const overlayFileLabel = document.getElementById("creator-overlay-file-label");
   const overlaySettingsEl = document.getElementById("creator-overlay-settings");
   const overlayModePills = Array.from(document.querySelectorAll("#creator-overlay-mode-pills .anchor-pill"));
-  const overlayOrderPills = Array.from(document.querySelectorAll("#creator-overlay-order-pills .anchor-pill"));
   const overlayScaleWrap = document.getElementById("creator-overlay-scale-wrap");
   const overlayScaleRange = document.getElementById("creator-overlay-scale");
   const overlayScaleVal = document.getElementById("creator-overlay-scale-val");
@@ -277,7 +369,18 @@ export function initBannerCreator({ triggerDownload }) {
   const overlayOpacityVal = document.getElementById("creator-overlay-opacity-val");
   const overlayCenterBtn = document.getElementById("creator-overlay-center-btn");
 
-  // Scrim / reading gradient controls
+  // 3. Client Logo controls
+  const logoFileInput = document.getElementById("creator-logo-input");
+  const logoUploadBtn = document.getElementById("creator-logo-upload-btn");
+  const logoRemoveBtn = document.getElementById("creator-logo-remove-btn");
+  const logoFileLabel = document.getElementById("creator-logo-file-label");
+  const logoSettingsEl = document.getElementById("creator-logo-settings");
+  const logoScaleRange = document.getElementById("creator-logo-scale");
+  const logoScaleVal = document.getElementById("creator-logo-scale-val");
+  const logoRuleHintEl = document.getElementById("creator-logo-rule-hint");
+  const logoResetBtn = document.getElementById("creator-logo-reset-btn");
+
+  // 4. Optional Reading Scrim / Gradient controls
   const scrimSelect = document.getElementById("creator-scrim-type");
   const scrimColorPicker = document.getElementById("creator-scrim-color");
   const scrimOpacityRange = document.getElementById("creator-scrim-opacity");
@@ -327,7 +430,7 @@ export function initBannerCreator({ triggerDownload }) {
   const statusTextEl = document.getElementById("creator-status-text");
 
   if (!stageCanvas || !presetGridEl) {
-    return { handleDroppedFiles: () => {} };
+    return { handleDroppedFiles: () => {}, refresh: () => {} };
   }
 
   // Offscreen clean export canvas (never contains selection UI/guides)
@@ -335,7 +438,6 @@ export function initBannerCreator({ triggerDownload }) {
   const exportCtx = exportCanvas.getContext("2d", { willReadFrequently: true });
   const stageCtx = stageCanvas.getContext("2d");
 
-  // State
   const layoutsByPreset = {
     billboard: createDefaultLayoutForPreset("billboard"),
     mrec: createDefaultLayoutForPreset("mrec"),
@@ -344,18 +446,25 @@ export function initBannerCreator({ triggerDownload }) {
 
   const state = {
     presetId: "billboard",
-    selectedLayer: "text", // 'bg' | 'overlay' | 'text' | 'cta' | null
+    selectedLayer: "text", // 'bg' | 'overlay' | 'logo' | 'text' | 'cta' | null
     hoveredLayer: null,
     activeSubtab: "media",
     showGuides: true,
 
+    merchanEnabled: false,
+    merchanImg: null,
+
     bgColor: "#162629",
     bgImage: null, // { img, url, name }
 
+    overlayKind: "shape", // 'none' | 'shape' | 'image'
+    overlayShapeColor: "#7f0003",
+    overlayShapeOpacity: 1.0,
     overlayImage: null, // { img, url, name }
-    overlayMode: "free", // 'fullscreen' | 'free'
-    overlayAboveText: false,
+    overlayMode: "fullscreen", // 'fullscreen' | 'free'
     overlayOpacity: 1.0,
+
+    logoImage: null, // { img, url, name }
 
     scrimColor: "#0b1416",
     scrimOpacity: 0.45,
@@ -366,8 +475,8 @@ export function initBannerCreator({ triggerDownload }) {
     lineHeight: 1.16,
     textColor: "#ffffff",
     textAlign: "left",
-    textShadow: true,
-    customFonts: [], // { id, label, stack }
+    textShadow: false,
+    customFonts: [],
 
     ctaVisible: true,
     ctaText: "CLIQUE AQUI",
@@ -377,21 +486,24 @@ export function initBannerCreator({ triggerDownload }) {
     ctaWeight: "700",
 
     borderEnabled: false,
-    borderColorMode: "gray", // 'gray' | 'black' | 'custom'
+    borderColorMode: "gray",
     borderCustomHex: "#808080",
 
-    // Computed cached geometry & estimation
     lastEstimate: null,
     lastBorderAnalysis: null,
     exporting: false,
   };
 
-  // Active snap guide lines (drawn only while dragging)
   let activeSnapLines = [];
-  // Pointer drag state
   let dragState = null;
   let estimateTimer = null;
   let estimateSeq = 0;
+
+  // Preload merchan.png immediately
+  loadMerchanImage().then((img) => {
+    state.merchanImg = img;
+    if (state.merchanEnabled) renderStage();
+  });
 
   function getPreset() {
     return getPresetById(state.presetId);
@@ -415,7 +527,7 @@ export function initBannerCreator({ triggerDownload }) {
   }
 
   // -------------------------------------------------------------------------
-  // Geometry Computations (exact bounds for hit-testing & handles)
+  // Geometry Computations
   // -------------------------------------------------------------------------
 
   function computeBgRect(preset, layout) {
@@ -430,8 +542,8 @@ export function initBannerCreator({ triggerDownload }) {
     return { x: dx, y: dy, w: dw, h: dh };
   }
 
-  function computeOverlayRect(preset, layout) {
-    if (!state.overlayImage) return null;
+  function computeOverlayImageRect(preset, layout) {
+    if (state.overlayKind !== "image" || !state.overlayImage) return null;
     if (state.overlayMode === "fullscreen") {
       return { x: 0, y: 0, w: preset.width, h: preset.height };
     }
@@ -440,6 +552,27 @@ export function initBannerCreator({ triggerDownload }) {
       y: layout.overlayY,
       w: Math.max(16, layout.overlayW),
       h: Math.max(16, layout.overlayH),
+    };
+  }
+
+  function computeLogoRect(layout) {
+    if (!state.logoImage) return null;
+    return {
+      x: layout.logoX,
+      y: layout.logoY,
+      w: Math.max(12, layout.logoW),
+      h: Math.max(12, layout.logoH),
+    };
+  }
+
+  function computeMerchanRect(preset) {
+    if (!state.merchanEnabled) return null;
+    const spec = MERCHAN_SPECS[preset.id] || MERCHAN_SPECS.billboard;
+    return {
+      x: preset.width - spec.w - spec.right,
+      y: preset.height - spec.h - spec.bottom,
+      w: spec.w,
+      h: spec.h,
     };
   }
 
@@ -474,7 +607,7 @@ export function initBannerCreator({ triggerDownload }) {
     const padX = Math.round(padPreset.padX * clamp(scaleRatio, 0.72, 1.55));
     const padY = Math.round(padPreset.padY * clamp(scaleRatio, 0.72, 1.55));
     const w = Math.max(54, Math.round(textW + padX * 2));
-    const h = Math.max(24, Math.round(layout.ctaFontSize * 1.2 + padY * 2));
+    const h = Math.max(22, Math.round(layout.ctaFontSize * 1.2 + padY * 2));
     return {
       label,
       padX,
@@ -485,7 +618,10 @@ export function initBannerCreator({ triggerDownload }) {
 
   function getHandlePositions(rect, layer) {
     if (!rect) return [];
-    if (layer === "overlay" && state.overlayMode === "free") {
+    if (
+      (layer === "overlay" && state.overlayKind === "image" && state.overlayMode === "free") ||
+      layer === "logo"
+    ) {
       return [
         { id: "nw", x: rect.x, y: rect.y, cursor: "nwse-resize" },
         { id: "ne", x: rect.x + rect.w, y: rect.y, cursor: "nesw-resize" },
@@ -501,15 +637,13 @@ export function initBannerCreator({ triggerDownload }) {
       ];
     }
     if (layer === "cta") {
-      return [
-        { id: "se", x: rect.x + rect.w, y: rect.y + rect.h, cursor: "nwse-resize" },
-      ];
+      return [{ id: "se", x: rect.x + rect.w, y: rect.y + rect.h, cursor: "nwse-resize" }];
     }
     return [];
   }
 
   // -------------------------------------------------------------------------
-  // Rendering Pipeline (Clean Export Canvas + Interactive Stage Overlay)
+  // Rendering Pipeline (Exact Layer Order)
   // -------------------------------------------------------------------------
 
   function drawScrim(ctx, preset, layout) {
@@ -548,20 +682,77 @@ export function initBannerCreator({ triggerDownload }) {
     ctx.fillRect(0, 0, W, H);
   }
 
+  function drawPresetOverlayShape(ctx, preset) {
+    const shape = OVERLAY_SHAPES[preset.id] || OVERLAY_SHAPES.billboard;
+    ctx.save();
+    ctx.globalAlpha = clamp(state.overlayShapeOpacity, 0.05, 1);
+    ctx.fillStyle = state.overlayShapeColor;
+
+    if (shape.kind === "full-rect") {
+      ctx.fillRect(0, 0, preset.width, preset.height);
+    } else if (shape.kind === "concave-arc") {
+      const { cx, cy, r } = shape;
+      const halfH = preset.height / 2;
+      const theta = Math.asin(clamp(halfH / r, -1, 1));
+      const xTop = cx - Math.sqrt(Math.max(0, r * r - halfH * halfH));
+
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(xTop, 0);
+      // Trace concave arc on right edge from top (PI + theta) through middle (PI) to bottom (PI - theta)
+      ctx.arc(cx, cy, r, Math.PI + theta, Math.PI - theta, true);
+      ctx.lineTo(0, preset.height);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
   function drawOverlayLayer(ctx, preset, layout) {
-    if (!state.overlayImage) return;
-    const r = computeOverlayRect(preset, layout);
+    if (state.overlayKind === "none") return;
+
+    if (state.overlayKind === "shape") {
+      drawPresetOverlayShape(ctx, preset);
+      return;
+    }
+
+    if (state.overlayKind === "image" && state.overlayImage) {
+      const r = computeOverlayImageRect(preset, layout);
+      if (!r) return;
+      ctx.save();
+      ctx.globalAlpha = clamp(state.overlayOpacity, 0.05, 1);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(state.overlayImage.img, r.x, r.y, r.w, r.h);
+      ctx.restore();
+    }
+  }
+
+  function drawLogoLayer(ctx, layout) {
+    if (!state.logoImage) return;
+    const r = computeLogoRect(layout);
     if (!r) return;
     ctx.save();
-    ctx.globalAlpha = clamp(state.overlayOpacity, 0.05, 1);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(state.overlayImage.img, r.x, r.y, r.w, r.h);
+    ctx.drawImage(state.logoImage.img, r.x, r.y, r.w, r.h);
+    ctx.restore();
+  }
+
+  function drawMerchanLayer(ctx, preset) {
+    if (!state.merchanEnabled || !state.merchanImg) return;
+    const r = computeMerchanRect(preset);
+    if (!r) return;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(state.merchanImg, r.x, r.y, r.w, r.h);
     ctx.restore();
   }
 
   function drawTextAndCta(ctx, layout) {
-    // 1. Text
+    // 1. Headline Text
     const tm = computeTextMetrics(ctx, layout);
     const fontStack = getFontStack(state.fontFamily);
     ctx.save();
@@ -608,8 +799,10 @@ export function initBannerCreator({ triggerDownload }) {
   }
 
   /**
-   * Renders the clean banner composition to `exportCanvas` (exact 1:1 preset dimensions).
-   * @param {boolean} includeBorder Whether to bake the 1px inner border.
+   * Renders clean composition to exportCanvas (exact 1:1 preset pixels):
+   *  Bottom: Imagem principal (+ optional scrim)
+   *  Middle: Overlay (Shape pré-definido OR PNG)
+   *  Top:    Texto de chamada, Botão CTA, Logotipo do cliente, Merchan
    */
   function renderCleanBanner(includeBorder = state.borderEnabled) {
     const preset = getPreset();
@@ -625,11 +818,10 @@ export function initBannerCreator({ triggerDownload }) {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
 
-    // Solid opaque backdrop (JPG never has transparency)
+    // 1. Opaque backdrop + Main Image
     ctx.fillStyle = state.bgColor;
     ctx.fillRect(0, 0, preset.width, preset.height);
 
-    // Subtle placeholder pattern when no background image is loaded yet
     if (!state.bgImage) {
       const grad = ctx.createLinearGradient(0, 0, preset.width, preset.height);
       grad.addColorStop(0, state.bgColor);
@@ -641,23 +833,18 @@ export function initBannerCreator({ triggerDownload }) {
       ctx.drawImage(state.bgImage.img, bgRect.x, bgRect.y, bgRect.w, bgRect.h);
     }
 
-    // Optional reading scrim
+    // Optional reading scrim over main image
     drawScrim(ctx, preset, layout);
 
-    // Overlay behind text (default)
-    if (!state.overlayAboveText) {
-      drawOverlayLayer(ctx, preset, layout);
-    }
+    // 2. Overlay (Shape pré-definido OR Uploaded PNG)
+    drawOverlayLayer(ctx, preset, layout);
 
-    // Text & CTA Button
+    // 3. Top group: Text, CTA Button, Client Logo, Merchan Badge
     const { textMetrics, ctaMetrics } = drawTextAndCta(ctx, layout);
+    drawLogoLayer(ctx, layout);
+    drawMerchanLayer(ctx, preset);
 
-    // Overlay above text (optional)
-    if (state.overlayAboveText) {
-      drawOverlayLayer(ctx, preset, layout);
-    }
-
-    // Optional 1px inner border
+    // 4. Optional 1px inner border
     if (includeBorder) {
       ctx.fillStyle = getActiveBorderColor();
       ctx.fillRect(0, 0, preset.width, 1);
@@ -682,7 +869,6 @@ export function initBannerCreator({ triggerDownload }) {
       return;
     }
 
-    // Crisp selection outline (double stroke so it's visible on both light and dark banners)
     ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
     ctx.lineWidth = 2.5;
     ctx.strokeRect(rect.x + 0.5, rect.y + 0.5, rect.w - 1, rect.h - 1);
@@ -716,7 +902,6 @@ export function initBannerCreator({ triggerDownload }) {
     stageCtx.clearRect(0, 0, preset.width, preset.height);
     stageCtx.drawImage(exportCanvas, 0, 0);
 
-    // Optional subtle safe-margin guide when enabled
     if (state.showGuides) {
       const m = preset.id === "mobile" ? 10 : 14;
       stageCtx.save();
@@ -727,7 +912,6 @@ export function initBannerCreator({ triggerDownload }) {
       stageCtx.restore();
     }
 
-    // Active snap alignment lines while dragging
     if (activeSnapLines.length > 0) {
       stageCtx.save();
       stageCtx.strokeStyle = "#0ea5e9";
@@ -748,7 +932,8 @@ export function initBannerCreator({ triggerDownload }) {
     }
 
     const rects = {
-      overlay: computeOverlayRect(preset, layout),
+      overlay: computeOverlayImageRect(preset, layout),
+      logo: computeLogoRect(layout),
       text: textMetrics.rect,
       cta: ctaMetrics ? ctaMetrics.rect : null,
       bg: { x: 0, y: 0, w: preset.width, h: preset.height },
@@ -761,7 +946,6 @@ export function initBannerCreator({ triggerDownload }) {
     if (state.selectedLayer && state.selectedLayer !== "bg" && rects[state.selectedLayer]) {
       drawSelectionBox(stageCtx, rects[state.selectedLayer], state.selectedLayer, false);
     } else if (state.selectedLayer === "bg" && state.bgImage) {
-      // Subtle frame cue when background photo is selected for panning
       stageCtx.save();
       stageCtx.strokeStyle = "#0284c7";
       stageCtx.lineWidth = 2;
@@ -775,7 +959,7 @@ export function initBannerCreator({ triggerDownload }) {
   }
 
   // -------------------------------------------------------------------------
-  // Live JPG Weight & Border Contrast Estimation (debounced)
+  // Live JPG Weight & Border Contrast Estimation
   // -------------------------------------------------------------------------
 
   function scheduleEstimate() {
@@ -787,12 +971,10 @@ export function initBannerCreator({ triggerDownload }) {
     const seq = ++estimateSeq;
     const preset = getPreset();
     try {
-      // Analyze border need on the clean banner WITHOUT border
       renderCleanBanner(false);
       const imgData = exportCtx.getImageData(0, 0, preset.width, preset.height);
       const borderAnalysis = analyzeBorderNeedFromRgba(imgData.data, preset.width, preset.height);
 
-      // Re-render with user's border setting for real JPG byte measurement
       renderCleanBanner(state.borderEnabled);
       const res = await optimizeStaticJpg(exportCanvas, preset.safeTargetBytes, preset.maxBytes);
       if (seq !== estimateSeq) return;
@@ -801,7 +983,7 @@ export function initBannerCreator({ triggerDownload }) {
       state.lastEstimate = res;
       renderChecklist();
     } catch {
-      // Silent fallback during rapid edits
+      // Ignore transient canvas errors
     }
   }
 
@@ -877,12 +1059,14 @@ export function initBannerCreator({ triggerDownload }) {
     const layout = getLayout();
     const tm = computeTextMetrics(exportCtx, layout);
     const cm = computeCtaMetrics(exportCtx, layout);
-    const ovRect = computeOverlayRect(preset, layout);
+    const ovRect = computeOverlayImageRect(preset, layout);
+    const logoRect = computeLogoRect(layout);
 
     const rects = {
-      overlay: ovRect,
-      text: tm.rect,
+      logo: logoRect,
       cta: cm ? cm.rect : null,
+      text: tm.rect,
+      overlay: ovRect,
     };
 
     // 1. Check resize handles of currently selected layer first
@@ -896,14 +1080,12 @@ export function initBannerCreator({ triggerDownload }) {
     }
 
     // 2. Hit-test bodies in visual top-to-bottom order
-    const zOrder = state.overlayAboveText
-      ? ["overlay", "cta", "text"]
-      : ["cta", "text", "overlay"];
-
+    const zOrder = ["logo", "cta", "text", "overlay"];
     for (const layer of zOrder) {
-      if (layer === "overlay" && (!state.overlayImage || state.overlayMode === "fullscreen")) {
+      if (layer === "overlay" && (state.overlayKind !== "image" || !state.overlayImage || state.overlayMode === "fullscreen")) {
         continue;
       }
+      if (layer === "logo" && !state.logoImage) continue;
       if (pointInRect(px, py, rects[layer])) {
         return { layer, handle: null, cursor: "move" };
       }
@@ -933,8 +1115,11 @@ export function initBannerCreator({ triggerDownload }) {
       { pos: preset.height - margin, mode: "end" },
     ];
 
-    // Cross-align CTA with Text box left/center edge (and vice versa)
-    if (layer === "cta") {
+    if (layer === "logo") {
+      const spec = LOGO_SPECS[preset.id] || LOGO_SPECS.billboard;
+      vTargets.unshift({ pos: spec.marginLeft, mode: "start" });
+      if (spec.vAlign === "top") hTargets.unshift({ pos: spec.marginTop, mode: "start" });
+    } else if (layer === "cta") {
       vTargets.push({ pos: layout.textX, mode: "start" });
       vTargets.push({ pos: layout.textX + layout.textMaxWidth / 2, mode: "center" });
     } else if (layer === "text" && state.ctaVisible) {
@@ -1031,8 +1216,7 @@ export function initBannerCreator({ triggerDownload }) {
         const nextId = btn.dataset.preset;
         if (nextId === state.presetId) return;
         state.presetId = nextId;
-        // Fit free overlay reasonably inside new preset if it overflows
-        if (state.overlayImage && state.overlayMode === "free") {
+        if (state.overlayKind === "image" && state.overlayImage && state.overlayMode === "free") {
           fitOverlayInPresetIfNeeded(nextId);
         }
         renderPresetButtons();
@@ -1064,6 +1248,43 @@ export function initBannerCreator({ triggerDownload }) {
     }
   }
 
+  function applyDefaultLogoAcrossPresets(img) {
+    for (const p of DISPLAY_AD_PRESETS) {
+      const lay = layoutsByPreset[p.id];
+      const g = computeLogoDefaultGeometry(img, p.id, 100);
+      lay.logoX = g.x;
+      lay.logoY = g.y;
+      lay.logoW = g.w;
+      lay.logoH = g.h;
+      lay.logoScalePct = 100;
+
+      // Avoid overlapping wide Billboard logos with default Text/CTA
+      if (p.id === "billboard") {
+        const minTextX = g.x + g.w + 28;
+        if (lay.textX < minTextX && minTextX < 520) {
+          lay.textX = minTextX;
+          lay.ctaX = minTextX;
+          lay.textMaxWidth = Math.max(200, Math.min(lay.textMaxWidth, 642 - minTextX));
+        }
+      } else if (p.id === "mrec") {
+        const minTextY = g.y + g.h + 12;
+        if (lay.textY < minTextY && minTextY < 145) {
+          lay.textY = minTextY;
+        }
+      }
+    }
+  }
+
+  function getLogoRuleDescription(presetId) {
+    if (presetId === "mrec") {
+      return "Padrão Retângulo Médio: máx. 100px de largura · canto superior esquerdo (15px esq., 20px topo).";
+    }
+    if (presetId === "mobile") {
+      return "Padrão Mobile: máx. 70px de largura · centralizado verticalmente (10px da esquerda).";
+    }
+    return "Padrão Billboard: máx. 160px de altura · centralizado verticalmente (50px da esquerda).";
+  }
+
   function populateFontSelect() {
     const allFonts = [...state.customFonts, ...BUILTIN_FONTS];
     textFontSelect.innerHTML = allFonts
@@ -1076,7 +1297,11 @@ export function initBannerCreator({ triggerDownload }) {
     const preset = getPreset();
     const layout = getLayout();
 
-    // Media & BG
+    // Merchan & Guides
+    if (merchanCheckbox) merchanCheckbox.checked = state.merchanEnabled;
+    showGuidesCheckbox.checked = state.showGuides;
+
+    // 1. Main Image
     bgFileLabel.textContent = state.bgImage
       ? `${state.bgImage.name} (${state.bgImage.img.naturalWidth}×${state.bgImage.img.naturalHeight})`
       : "Nenhuma imagem enviada";
@@ -1087,18 +1312,25 @@ export function initBannerCreator({ triggerDownload }) {
     bgCenterBtn.disabled = !state.bgImage;
     bgColorPicker.value = state.bgColor;
 
-    // Overlay
+    // 2. Overlay (None / Preset Shape / PNG Image)
+    for (const p of overlayKindPills) {
+      p.classList.toggle("is-active", p.dataset.kind === state.overlayKind);
+    }
+    overlayShapeBox.hidden = state.overlayKind !== "shape";
+    overlayImageBox.hidden = state.overlayKind !== "image";
+
+    overlayShapeColorPicker.value = state.overlayShapeColor;
+    overlayShapeColorHex.value = state.overlayShapeColor.toUpperCase();
+    overlayShapeOpacityRange.value = String(Math.round(state.overlayShapeOpacity * 100));
+    overlayShapeOpacityVal.textContent = `${Math.round(state.overlayShapeOpacity * 100)}%`;
+
     overlayFileLabel.textContent = state.overlayImage
       ? `${state.overlayImage.name} (${state.overlayImage.img.naturalWidth}×${state.overlayImage.img.naturalHeight})`
-      : "Nenhum overlay enviado (opcional)";
+      : "Nenhum PNG enviado";
     overlayRemoveBtn.hidden = !state.overlayImage;
     overlaySettingsEl.hidden = !state.overlayImage;
     for (const p of overlayModePills) {
       p.classList.toggle("is-active", p.dataset.mode === state.overlayMode);
-    }
-    for (const p of overlayOrderPills) {
-      const isAbove = p.dataset.order === "above";
-      p.classList.toggle("is-active", isAbove === state.overlayAboveText);
     }
     overlayScaleWrap.hidden = state.overlayMode !== "free";
     if (state.overlayImage && state.overlayMode === "free") {
@@ -1109,7 +1341,17 @@ export function initBannerCreator({ triggerDownload }) {
     overlayOpacityRange.value = String(Math.round(state.overlayOpacity * 100));
     overlayOpacityVal.textContent = `${Math.round(state.overlayOpacity * 100)}%`;
 
-    // Scrim
+    // 3. Client Logo
+    logoFileLabel.textContent = state.logoImage
+      ? `${state.logoImage.name} (${layout.logoW}×${layout.logoH} px)`
+      : "Nenhum logotipo enviado (opcional)";
+    logoRemoveBtn.hidden = !state.logoImage;
+    logoSettingsEl.hidden = !state.logoImage;
+    logoScaleRange.value = String(clamp(Math.round(layout.logoScalePct), 20, 100));
+    logoScaleVal.textContent = `${layout.logoW}×${layout.logoH}px`;
+    if (logoRuleHintEl) logoRuleHintEl.textContent = getLogoRuleDescription(preset.id);
+
+    // 4. Scrim
     scrimSelect.value = layout.scrimType;
     scrimColorPicker.value = state.scrimColor;
     scrimOpacityRange.value = String(Math.round(state.scrimOpacity * 100));
@@ -1120,7 +1362,7 @@ export function initBannerCreator({ triggerDownload }) {
     textFontSelect.value = state.fontFamily;
     textWeightSelect.value = state.fontWeight;
     textSizeRange.min = "10";
-    textSizeRange.max = preset.id === "mobile" ? "40" : "72";
+    textSizeRange.max = preset.id === "mobile" ? "36" : "72";
     textSizeRange.value = String(layout.textFontSize);
     textSizeVal.textContent = `${layout.textFontSize}px`;
 
@@ -1164,20 +1406,20 @@ export function initBannerCreator({ triggerDownload }) {
     borderCustomPicker.value = state.borderCustomHex;
     borderCustomPicker.disabled = !state.borderEnabled;
 
-    // Guides
-    showGuidesCheckbox.checked = state.showGuides;
-
-    // Layer pills enabled/disabled cues
+    // Layer pills
     for (const pill of layerPills) {
       const l = pill.dataset.layer;
-      if (l === "overlay") pill.disabled = !state.overlayImage;
+      if (l === "overlay") {
+        pill.disabled = !(state.overlayKind === "image" && state.overlayImage && state.overlayMode === "free");
+      }
+      if (l === "logo") pill.disabled = !state.logoImage;
       if (l === "cta") pill.disabled = !state.ctaVisible;
       pill.classList.toggle("is-active", l === state.selectedLayer);
     }
   }
 
   // -------------------------------------------------------------------------
-  // File Loaders (Background, Overlay, Custom Font)
+  // File Loaders (Main Image, Overlay PNG, Client Logo, Custom Font)
   // -------------------------------------------------------------------------
 
   async function loadBgFile(file) {
@@ -1205,8 +1447,8 @@ export function initBannerCreator({ triggerDownload }) {
       const loaded = await loadImageFromFile(file);
       if (state.overlayImage?.url) URL.revokeObjectURL(state.overlayImage.url);
       state.overlayImage = loaded;
+      state.overlayKind = "image";
 
-      // Auto-detect whether this overlay is a full-banner mask or a free element
       const preset = getPreset();
       const imgRatio = loaded.img.naturalWidth / Math.max(1, loaded.img.naturalHeight);
       const presetRatio = preset.width / preset.height;
@@ -1216,11 +1458,10 @@ export function initBannerCreator({ triggerDownload }) {
         state.overlayMode = "fullscreen";
       } else {
         state.overlayMode = "free";
-        // Initialize sensible scaled size across all 3 presets
         for (const p of DISPLAY_AD_PRESETS) {
           const lay = layoutsByPreset[p.id];
-          const maxH = p.height * 0.72;
-          const maxW = p.width * 0.36;
+          const maxH = p.height * 0.75;
+          const maxW = p.width * 0.55;
           let w = maxW;
           let h = w / imgRatio;
           if (h > maxH) {
@@ -1229,17 +1470,33 @@ export function initBannerCreator({ triggerDownload }) {
           }
           lay.overlayW = Math.round(w);
           lay.overlayH = Math.round(h);
-          lay.overlayX = Math.round(p.width - w - (p.id === "mobile" ? 12 : 28));
+          lay.overlayX = 0;
           lay.overlayY = Math.round((p.height - h) / 2);
         }
       }
 
-      selectLayer("overlay", false);
+      if (state.overlayMode === "free") selectLayer("overlay", false);
       syncControlsFromState();
       renderStage();
       showStatus(
-        `Overlay carregado (${state.overlayMode === "fullscreen" ? "modo tela cheia" : "modo elemento livre"}): ${file.name}`
+        `Overlay PNG carregado (${state.overlayMode === "fullscreen" ? "tela cheia" : "elemento livre"}): ${file.name}`
       );
+    } catch (err) {
+      showStatus(err.message, true);
+    }
+  }
+
+  async function loadLogoFile(file) {
+    if (!file || !file.type.startsWith("image/")) return;
+    try {
+      const loaded = await loadImageFromFile(file);
+      if (state.logoImage?.url) URL.revokeObjectURL(state.logoImage.url);
+      state.logoImage = loaded;
+      applyDefaultLogoAcrossPresets(loaded.img);
+      selectLayer("logo", false);
+      syncControlsFromState();
+      renderStage();
+      showStatus(`Logotipo carregado e posicionado automaticamente: ${file.name}`);
     } catch (err) {
       showStatus(err.message, true);
     }
@@ -1249,7 +1506,8 @@ export function initBannerCreator({ triggerDownload }) {
     if (!file) return;
     try {
       const buf = await file.arrayBuffer();
-      const baseName = file.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9 _-]/g, "").trim() || "FonteCustom";
+      const baseName =
+        file.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9 _-]/g, "").trim() || "FonteCustom";
       const familyId = `CustomFont_${Date.now()}`;
       const face = new FontFace(familyId, buf);
       await face.load();
@@ -1283,7 +1541,7 @@ export function initBannerCreator({ triggerDownload }) {
   }
 
   // -------------------------------------------------------------------------
-  // Canvas Pointer Events (Select, Drag, Resize with Snap Guides)
+  // Canvas Pointer Events
   // -------------------------------------------------------------------------
 
   stageCanvas.addEventListener("pointerdown", (e) => {
@@ -1315,6 +1573,9 @@ export function initBannerCreator({ triggerDownload }) {
       initCtaRect: cm ? { ...cm.rect } : null,
       overlayAspect: state.overlayImage
         ? state.overlayImage.img.naturalWidth / Math.max(1, state.overlayImage.img.naturalHeight)
+        : 1,
+      logoAspect: state.logoImage
+        ? state.logoImage.img.naturalWidth / Math.max(1, state.logoImage.img.naturalHeight)
         : 1,
       preset,
     };
@@ -1354,14 +1615,57 @@ export function initBannerCreator({ triggerDownload }) {
 
     // 2. Resize handles
     if (dragState.handle) {
+      if (dragState.layer === "logo" && state.logoImage) {
+        const aspect = dragState.logoAspect;
+        const spec = LOGO_SPECS[preset.id] || LOGO_SPECS.billboard;
+        let newW =
+          dragState.handle === "se" || dragState.handle === "ne"
+            ? Math.max(16, init.logoW + dx)
+            : Math.max(16, init.logoW - dx);
+        let newH = newW / aspect;
+
+        // Enforce per-format maximum size limits cleanly while resizing
+        if (preset.id === "billboard" && newH > spec.maxH) {
+          newH = spec.maxH;
+          newW = newH * aspect;
+        }
+        if (preset.id !== "billboard" && newW > spec.maxW) {
+          newW = spec.maxW;
+          newH = newW / aspect;
+        }
+        if (newH > spec.maxH) {
+          newH = spec.maxH;
+          newW = newH * aspect;
+        }
+        if (newW > spec.maxW) {
+          newW = spec.maxW;
+          newH = newW / aspect;
+        }
+
+        if (dragState.handle === "nw") {
+          layout.logoX = Math.round(init.logoX + (init.logoW - newW));
+          layout.logoY = Math.round(init.logoY + (init.logoH - newH));
+        } else if (dragState.handle === "ne") {
+          layout.logoY = Math.round(init.logoY + (init.logoH - newH));
+        } else if (dragState.handle === "sw") {
+          layout.logoX = Math.round(init.logoX + (init.logoW - newW));
+        }
+
+        layout.logoW = Math.round(newW);
+        layout.logoH = Math.round(newH);
+        const maxGeom = computeLogoDefaultGeometry(state.logoImage.img, preset.id, 100);
+        layout.logoScalePct = clamp(Math.round((layout.logoW / Math.max(1, maxGeom.w)) * 100), 20, 100);
+        syncControlsFromState();
+        renderStage();
+        return;
+      }
+
       if (dragState.layer === "overlay") {
         const aspect = dragState.overlayAspect;
-        let newW = init.overlayW;
-        if (dragState.handle === "se" || dragState.handle === "ne") {
-          newW = Math.max(24, init.overlayW + dx);
-        } else {
-          newW = Math.max(24, init.overlayW - dx);
-        }
+        let newW =
+          dragState.handle === "se" || dragState.handle === "ne"
+            ? Math.max(24, init.overlayW + dx)
+            : Math.max(24, init.overlayW - dx);
         newW = Math.min(preset.width * 1.4, newW);
         const newH = newW / aspect;
 
@@ -1389,7 +1693,11 @@ export function initBannerCreator({ triggerDownload }) {
           layout.textMaxWidth = newW;
         } else if (dragState.handle === "se") {
           const scale = clamp((init.textMaxWidth + dx) / Math.max(40, init.textMaxWidth), 0.5, 2.2);
-          layout.textFontSize = clamp(Math.round(init.textFontSize * scale), 10, preset.id === "mobile" ? 40 : 72);
+          layout.textFontSize = clamp(
+            Math.round(init.textFontSize * scale),
+            10,
+            preset.id === "mobile" ? 36 : 72
+          );
           layout.textMaxWidth = clamp(Math.round(init.textMaxWidth + dx), 80, preset.width - 16);
         }
         syncControlsFromState();
@@ -1408,7 +1716,18 @@ export function initBannerCreator({ triggerDownload }) {
     }
 
     // 3. Move elements with magnetic snap
-    if (dragState.layer === "overlay") {
+    if (dragState.layer === "logo") {
+      const snapped = applyMagneticSnap(
+        init.logoX + dx,
+        init.logoY + dy,
+        layout.logoW,
+        layout.logoH,
+        "logo"
+      );
+      layout.logoX = snapped.x;
+      layout.logoY = snapped.y;
+      activeSnapLines = snapped.guides;
+    } else if (dragState.layer === "overlay") {
       const snapped = applyMagneticSnap(
         init.overlayX + dx,
         init.overlayY + dy,
@@ -1453,7 +1772,6 @@ export function initBannerCreator({ triggerDownload }) {
     }
   });
 
-  // Keyboard pixel nudging when creator tab is visible
   window.addEventListener("keydown", (e) => {
     const panel = document.getElementById("panel-creator");
     if (!panel || panel.hidden) return;
@@ -1485,7 +1803,10 @@ export function initBannerCreator({ triggerDownload }) {
     } else if (state.selectedLayer === "cta") {
       layout.ctaX += dx;
       layout.ctaY += dy;
-    } else if (state.selectedLayer === "overlay" && state.overlayMode === "free") {
+    } else if (state.selectedLayer === "logo" && state.logoImage) {
+      layout.logoX += dx;
+      layout.logoY += dy;
+    } else if (state.selectedLayer === "overlay" && state.overlayKind === "image" && state.overlayMode === "free") {
       layout.overlayX += dx;
       layout.overlayY += dy;
     } else if (state.selectedLayer === "bg" && state.bgImage) {
@@ -1508,7 +1829,6 @@ export function initBannerCreator({ triggerDownload }) {
 
     try {
       const preset = getPreset();
-      // Ensure active font is loaded before final draw
       try {
         await document.fonts.load(`${state.fontWeight} 24px ${getFontStack(state.fontFamily)}`);
       } catch {
@@ -1551,25 +1871,26 @@ export function initBannerCreator({ triggerDownload }) {
     btn.addEventListener("click", () => switchSubtab(btn.dataset.subtab));
   }
 
+  if (merchanCheckbox) {
+    merchanCheckbox.addEventListener("change", () => {
+      state.merchanEnabled = merchanCheckbox.checked;
+      renderStage();
+    });
+  }
+
   resetLayoutBtn.addEventListener("click", () => {
     const def = createDefaultLayoutForPreset(state.presetId);
     layoutsByPreset[state.presetId] = def;
-    if (state.overlayImage && state.overlayMode === "free") {
-      const img = state.overlayImage.img;
-      const preset = getPreset();
-      const ratio = img.naturalWidth / Math.max(1, img.naturalHeight);
-      const maxH = preset.height * 0.72;
-      const maxW = preset.width * 0.36;
-      let w = maxW;
-      let h = w / ratio;
-      if (h > maxH) {
-        h = maxH;
-        w = h * ratio;
-      }
-      def.overlayW = Math.round(w);
-      def.overlayH = Math.round(h);
-      def.overlayX = Math.round(preset.width - w - (preset.id === "mobile" ? 12 : 28));
-      def.overlayY = Math.round((preset.height - h) / 2);
+    if (state.logoImage) {
+      const g = computeLogoDefaultGeometry(state.logoImage.img, state.presetId, 100);
+      def.logoX = g.x;
+      def.logoY = g.y;
+      def.logoW = g.w;
+      def.logoH = g.h;
+      def.logoScalePct = 100;
+    }
+    if (state.overlayKind === "image" && state.overlayImage && state.overlayMode === "free") {
+      fitOverlayInPresetIfNeeded(state.presetId);
     }
     syncControlsFromState();
     renderStage();
@@ -1581,7 +1902,7 @@ export function initBannerCreator({ triggerDownload }) {
     renderStage();
   });
 
-  // Media & Background events
+  // 1. Main Image events
   bgUploadBtn.addEventListener("click", () => bgFileInput.click());
   bgFileInput.addEventListener("change", () => {
     if (bgFileInput.files?.[0]) {
@@ -1614,7 +1935,36 @@ export function initBannerCreator({ triggerDownload }) {
     renderStage();
   });
 
-  // Overlay events
+  // 2. Overlay events (None / Shape / PNG Image)
+  for (const pill of overlayKindPills) {
+    pill.addEventListener("click", () => {
+      state.overlayKind = pill.dataset.kind;
+      if (state.overlayKind !== "image" && state.selectedLayer === "overlay") {
+        state.selectedLayer = "text";
+      }
+      syncControlsFromState();
+      renderStage();
+    });
+  }
+  overlayShapeColorPicker.addEventListener("input", () => {
+    state.overlayShapeColor = overlayShapeColorPicker.value;
+    overlayShapeColorHex.value = state.overlayShapeColor.toUpperCase();
+    renderStage();
+  });
+  overlayShapeColorHex.addEventListener("input", () => {
+    const hex = normalizeHex(overlayShapeColorHex.value, null);
+    if (hex) {
+      state.overlayShapeColor = hex;
+      overlayShapeColorPicker.value = hex;
+      renderStage();
+    }
+  });
+  overlayShapeOpacityRange.addEventListener("input", () => {
+    state.overlayShapeOpacity = clamp(Number(overlayShapeOpacityRange.value) / 100, 0.05, 1);
+    overlayShapeOpacityVal.textContent = `${overlayShapeOpacityRange.value}%`;
+    renderStage();
+  });
+
   overlayUploadBtn.addEventListener("click", () => overlayFileInput.click());
   overlayFileInput.addEventListener("change", () => {
     if (overlayFileInput.files?.[0]) {
@@ -1634,14 +1984,9 @@ export function initBannerCreator({ triggerDownload }) {
       state.overlayMode = pill.dataset.mode;
       if (state.overlayMode === "free") {
         fitOverlayInPresetIfNeeded(state.presetId);
+      } else if (state.selectedLayer === "overlay") {
+        state.selectedLayer = "text";
       }
-      syncControlsFromState();
-      renderStage();
-    });
-  }
-  for (const pill of overlayOrderPills) {
-    pill.addEventListener("click", () => {
-      state.overlayAboveText = pill.dataset.order === "above";
       syncControlsFromState();
       renderStage();
     });
@@ -1677,7 +2022,50 @@ export function initBannerCreator({ triggerDownload }) {
     renderStage();
   });
 
-  // Scrim events
+  // 3. Client Logo events
+  logoUploadBtn.addEventListener("click", () => logoFileInput.click());
+  logoFileInput.addEventListener("change", () => {
+    if (logoFileInput.files?.[0]) {
+      loadLogoFile(logoFileInput.files[0]);
+      logoFileInput.value = "";
+    }
+  });
+  logoRemoveBtn.addEventListener("click", () => {
+    if (state.logoImage?.url) URL.revokeObjectURL(state.logoImage.url);
+    state.logoImage = null;
+    if (state.selectedLayer === "logo") state.selectedLayer = "text";
+    syncControlsFromState();
+    renderStage();
+  });
+  logoScaleRange.addEventListener("input", () => {
+    if (!state.logoImage) return;
+    const pct = clamp(Number(logoScaleRange.value), 20, 100);
+    const lay = getLayout();
+    const g = computeLogoDefaultGeometry(state.logoImage.img, state.presetId, pct);
+    lay.logoScalePct = pct;
+    lay.logoW = g.w;
+    lay.logoH = g.h;
+    // Keep exact alignment rules (vertical center on Billboard/Mobile, top-left on Retângulo Médio)
+    lay.logoX = g.x;
+    lay.logoY = g.y;
+    logoScaleVal.textContent = `${g.w}×${g.h}px`;
+    logoFileLabel.textContent = `${state.logoImage.name} (${g.w}×${g.h} px)`;
+    renderStage();
+  });
+  logoResetBtn.addEventListener("click", () => {
+    if (!state.logoImage) return;
+    const lay = getLayout();
+    const g = computeLogoDefaultGeometry(state.logoImage.img, state.presetId, 100);
+    lay.logoX = g.x;
+    lay.logoY = g.y;
+    lay.logoW = g.w;
+    lay.logoH = g.h;
+    lay.logoScalePct = 100;
+    syncControlsFromState();
+    renderStage();
+  });
+
+  // 4. Scrim events
   scrimSelect.addEventListener("change", () => {
     getLayout().scrimType = scrimSelect.value;
     renderStage();
@@ -1852,25 +2240,19 @@ export function initBannerCreator({ triggerDownload }) {
   syncControlsFromState();
   renderStage();
 
-  // Re-render once Google Fonts finish loading
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => renderStage());
   }
 
   return {
-    /**
-     * Handles files dropped onto the window while Tab 6 is active.
-     * If no main background is set yet, loads as background; if a second file or PNG
-     * is dropped while background exists, loads as overlay (or replaces background if selected).
-     */
     handleDroppedFiles(fileList) {
       const files = Array.from(fileList || []).filter((f) => f.type.startsWith("image/"));
       if (files.length === 0) return;
-      if (!state.bgImage) {
+      if (!state.bgImage || state.selectedLayer === "bg") {
         loadBgFile(files[0]);
-        if (files[1]) loadOverlayFile(files[1]);
-      } else if (state.selectedLayer === "bg") {
-        loadBgFile(files[0]);
+        if (files[1]) loadLogoFile(files[1]);
+      } else if (state.selectedLayer === "logo" || !state.logoImage) {
+        loadLogoFile(files[0]);
       } else {
         loadOverlayFile(files[0]);
       }

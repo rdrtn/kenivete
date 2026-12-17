@@ -26,7 +26,7 @@ import {
   buildColorWheelSvg,
   hexToHsl,
   hslToHex,
-} from "./color-harmony.js";
+} from "./color-harmony.js?v=11";
 
 // ---------------------------------------------------------------------------
 // Constants & Specs
@@ -54,8 +54,8 @@ const OVERLAY_SHAPES = {
 };
 
 const BUILTIN_FONTS = [
+  { id: "Montserrat", label: "Montserrat (Padrão)", stack: '"Montserrat", sans-serif' },
   { id: "Inter", label: "Inter (Sans moderna)", stack: '"Inter", sans-serif' },
-  { id: "Montserrat", label: "Montserrat (Geométrica)", stack: '"Montserrat", sans-serif' },
   { id: "Poppins", label: "Poppins (Arredondada)", stack: '"Poppins", sans-serif' },
   { id: "Roboto", label: "Roboto (Clássica)", stack: '"Roboto", sans-serif' },
   { id: "Oswald", label: "Oswald (Condensada / Impacto)", stack: '"Oswald", sans-serif' },
@@ -96,7 +96,6 @@ function createDefaultLayoutForPreset(presetId) {
       ctaY: 196,
       ctaFontSize: 11,
       ctaSize: "compact",
-      scrimType: "none",
     };
   }
   if (presetId === "mobile") {
@@ -121,7 +120,6 @@ function createDefaultLayoutForPreset(presetId) {
       ctaY: 62,
       ctaFontSize: 10,
       ctaSize: "compact",
-      scrimType: "none",
     };
   }
   // Default: billboard (970 x 250)
@@ -146,7 +144,6 @@ function createDefaultLayoutForPreset(presetId) {
     ctaY: 176,
     ctaFontSize: 14,
     ctaSize: "medium",
-    scrimType: "none",
   };
 }
 
@@ -395,12 +392,6 @@ export function initBannerCreator({ triggerDownload }) {
   const harmonyHintEl = document.getElementById("creator-harmony-hint");
   const harmonyGridEl = document.getElementById("creator-harmony-grid");
 
-  // 4. Optional Reading Scrim / Gradient controls
-  const scrimSelect = document.getElementById("creator-scrim-type");
-  const scrimColorPicker = document.getElementById("creator-scrim-color");
-  const scrimOpacityRange = document.getElementById("creator-scrim-opacity");
-  const scrimOpacityVal = document.getElementById("creator-scrim-opacity-val");
-
   // Text controls
   const textContentEl = document.getElementById("creator-text-content");
   const textFontSelect = document.getElementById("creator-text-font");
@@ -485,11 +476,8 @@ export function initBannerCreator({ triggerDownload }) {
     harmonySurfaceMode: "brand", // 'brand' | 'light'
     activeHarmonyId: null,
 
-    scrimColor: "#0b1416",
-    scrimOpacity: 0.45,
-
     text: "Destaque sua campanha\ncom clareza e impacto",
-    fontFamily: "Inter",
+    fontFamily: "Montserrat",
     fontWeight: "700",
     lineHeight: 1.16,
     textColor: "#ffffff",
@@ -665,42 +653,6 @@ export function initBannerCreator({ triggerDownload }) {
   // Rendering Pipeline (Exact Layer Order)
   // -------------------------------------------------------------------------
 
-  function drawScrim(ctx, preset, layout) {
-    const type = layout.scrimType;
-    if (!type || type === "none" || state.scrimOpacity <= 0.005) return;
-    const { width: W, height: H } = preset;
-    const alpha = clamp(state.scrimOpacity, 0, 0.92);
-
-    if (type === "uniform") {
-      ctx.fillStyle = hexToRgba(state.scrimColor, alpha);
-      ctx.fillRect(0, 0, W, H);
-      return;
-    }
-
-    let grad;
-    if (type === "left") {
-      grad = ctx.createLinearGradient(0, 0, W * 0.78, 0);
-      grad.addColorStop(0, hexToRgba(state.scrimColor, alpha));
-      grad.addColorStop(0.55, hexToRgba(state.scrimColor, alpha * 0.65));
-      grad.addColorStop(1, hexToRgba(state.scrimColor, 0));
-    } else if (type === "right") {
-      grad = ctx.createLinearGradient(W, 0, W * 0.22, 0);
-      grad.addColorStop(0, hexToRgba(state.scrimColor, alpha));
-      grad.addColorStop(0.55, hexToRgba(state.scrimColor, alpha * 0.65));
-      grad.addColorStop(1, hexToRgba(state.scrimColor, 0));
-    } else if (type === "bottom") {
-      grad = ctx.createLinearGradient(0, H, 0, H * 0.12);
-      grad.addColorStop(0, hexToRgba(state.scrimColor, alpha));
-      grad.addColorStop(0.55, hexToRgba(state.scrimColor, alpha * 0.55));
-      grad.addColorStop(1, hexToRgba(state.scrimColor, 0));
-    } else {
-      return;
-    }
-
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W, H);
-  }
-
   function drawPresetOverlayShape(ctx, preset) {
     const shape = OVERLAY_SHAPES[preset.id] || OVERLAY_SHAPES.billboard;
     ctx.save();
@@ -851,9 +803,6 @@ export function initBannerCreator({ triggerDownload }) {
       const bgRect = computeBgRect(preset, layout);
       ctx.drawImage(state.bgImage.img, bgRect.x, bgRect.y, bgRect.w, bgRect.h);
     }
-
-    // Optional reading scrim over main image
-    drawScrim(ctx, preset, layout);
 
     // 2. Overlay (Shape pré-definido OR Uploaded PNG)
     drawOverlayLayer(ctx, preset, layout);
@@ -1369,12 +1318,6 @@ export function initBannerCreator({ triggerDownload }) {
     logoScaleRange.value = String(clamp(Math.round(layout.logoScalePct), 20, 100));
     logoScaleVal.textContent = `${layout.logoW}×${layout.logoH}px`;
     if (logoRuleHintEl) logoRuleHintEl.textContent = getLogoRuleDescription(preset.id);
-
-    // 4. Scrim
-    scrimSelect.value = layout.scrimType;
-    scrimColorPicker.value = state.scrimColor;
-    scrimOpacityRange.value = String(Math.round(state.scrimOpacity * 100));
-    scrimOpacityVal.textContent = `${Math.round(state.scrimOpacity * 100)}%`;
 
     // Text
     textContentEl.value = state.text;
@@ -2302,21 +2245,6 @@ export function initBannerCreator({ triggerDownload }) {
     renderStage();
   });
 
-  // 4. Scrim events
-  scrimSelect.addEventListener("change", () => {
-    getLayout().scrimType = scrimSelect.value;
-    renderStage();
-  });
-  scrimColorPicker.addEventListener("input", () => {
-    state.scrimColor = scrimColorPicker.value;
-    renderStage();
-  });
-  scrimOpacityRange.addEventListener("input", () => {
-    state.scrimOpacity = clamp(Number(scrimOpacityRange.value) / 100, 0, 0.9);
-    scrimOpacityVal.textContent = `${scrimOpacityRange.value}%`;
-    renderStage();
-  });
-
   // Text events
   textContentEl.addEventListener("input", () => {
     state.text = textContentEl.value;
@@ -2477,8 +2405,11 @@ export function initBannerCreator({ triggerDownload }) {
   syncControlsFromState();
   renderStage();
 
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(() => renderStage());
+  if (document.fonts) {
+    Promise.allSettled([
+      document.fonts.load('700 26px "Montserrat", sans-serif'),
+      document.fonts.ready,
+    ]).then(() => renderStage());
   }
 
   return {

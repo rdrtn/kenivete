@@ -20,7 +20,7 @@ import {
   adaptAnimatedGifToPreset,
 } from "./display-ads.js";
 import { compressImageFile } from "./image-compressor.js";
-import { initBannerCreator } from "./banner-creator.js?v=11";
+import { initBannerCreator } from "./banner-creator.js?v=12";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -2600,7 +2600,7 @@ resizeObserver.observe(previewImg);
 resizeObserver.observe(analyzerPreviewImg);
 
 // Bottom-right version + live latest GitHub commit + date tag
-const APP_VERSION = "v1.11";
+const APP_VERSION = "v1.12";
 const VERSION_CACHE_KEY = "kenivete_latest_commit_v1";
 
 function formatCommitDateBR(isoString) {

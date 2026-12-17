@@ -26,7 +26,7 @@ import {
   buildColorWheelSvg,
   hexToHsl,
   hslToHex,
-} from "./color-harmony.js?v=11";
+} from "./color-harmony.js?v=12";
 
 // ---------------------------------------------------------------------------
 // Constants & Specs
@@ -226,7 +226,7 @@ function loadMerchanImage() {
       fallback.onerror = () => resolve(null);
       fallback.src = MERCHAN_FALLBACK_DATA_URI;
     };
-    img.src = "merchan.png";
+    img.src = "img/merchan.png";
   });
 }
 

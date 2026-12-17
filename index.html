@@ -8,21 +8,21 @@
     name="description"
     content="O canivete suíço dos display ads — insira bordas, redimensione banners e comprima imagens."
   />
-  <link rel="icon" type="image/png" href="kenivete.png" />
+  <link rel="icon" type="image/png" href="kenivetev3.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Montserrat:wght@500;700;800&family=Oswald:wght@500;700&family=Playfair+Display:wght@600;700&family=Poppins:wght@500;700;800&family=Roboto:wght@400;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=10" />
+  <link rel="stylesheet" href="styles.css?v=11" />
 </head>
 <body>
   <div class="page-shell">
     <header class="app-header">
       <button type="button" class="brand brand-home-trigger" id="brand-home-btn" title="Voltar para a página inicial">
         <div class="brand-logo">
-          <img src="kenivete.png" alt="Kenivete" class="brand-icon" width="34" height="34" />
+          <img src="kenivetev3.png" alt="Kenivete" class="brand-icon" width="40" height="40" />
         </div>
         <div class="brand-copy">
           <h1 class="app-title">Kenivete</h1>
@@ -935,54 +935,53 @@
             </div>
 
             <div class="creator-inspector-body">
-              <!-- Subtab 1: Main Image, Overlay (Shape/PNG), Client Logo & Reading Scrim -->
+              <!-- Subtab 1: 1. Client Logo, 2. Overlay, Brand Color Wheel, 3. Main Image -->
               <div class="creator-pane" id="creator-pane-media">
                 <div class="creator-media-grid">
-                  <!-- 1. Main Background Photo -->
+                  <!-- 1. Client Logo -->
                   <div class="creator-box">
                     <div class="label-row">
-                      <span class="control-label">1. Imagem principal</span>
-                      <button type="button" class="btn btn-subtle" id="creator-bg-remove-btn" hidden>
+                      <span class="control-label">1. Logotipo do cliente</span>
+                      <button type="button" class="btn btn-subtle" id="creator-logo-remove-btn" hidden>
                         Remover
                       </button>
                     </div>
                     <input
                       type="file"
-                      id="creator-bg-input"
-                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      id="creator-logo-input"
+                      accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif"
                       hidden
                     />
                     <div class="creator-upload-row">
-                      <button type="button" class="btn btn-primary btn-compact" id="creator-bg-upload-btn">
-                        Subir foto principal
+                      <button type="button" class="btn btn-primary btn-compact" id="creator-logo-upload-btn">
+                        Subir logotipo
                       </button>
-                      <span class="creator-file-name" id="creator-bg-file-label">Nenhuma imagem enviada</span>
+                      <span class="creator-file-name" id="creator-logo-file-label">Nenhum logotipo enviado (opcional)</span>
                     </div>
 
-                    <div class="creator-inline-grid">
+                    <div class="creator-overlay-settings" id="creator-logo-settings" hidden>
                       <div class="control-group">
                         <div class="label-row">
-                          <label class="control-label" for="creator-bg-zoom">Zoom da foto</label>
-                          <span class="file-details" id="creator-bg-zoom-val">100%</span>
+                          <label class="control-label" for="creator-logo-scale">Tamanho do logotipo</label>
+                          <span class="file-details" id="creator-logo-scale-val">160×160px</span>
                         </div>
-                        <input
-                          type="range"
-                          id="creator-bg-zoom"
-                          class="control-range creator-range"
-                          min="100"
-                          max="250"
-                          value="100"
-                        />
-                      </div>
-                      <div class="control-group">
-                        <label class="control-label" for="creator-bg-color">Cor de fundo</label>
-                        <div class="creator-color-inline">
-                          <input type="color" id="creator-bg-color" class="native-swatch" value="#162629" />
-                          <button type="button" class="btn btn-subtle" id="creator-bg-center-btn">
-                            Centralizar foto
+                        <div class="creator-range-with-btn">
+                          <input
+                            type="range"
+                            id="creator-logo-scale"
+                            class="control-range creator-range"
+                            min="20"
+                            max="100"
+                            value="100"
+                          />
+                          <button type="button" class="btn btn-subtle" id="creator-logo-reset-btn">
+                            Posição padrão
                           </button>
                         </div>
                       </div>
+                      <span class="creator-rule-hint" id="creator-logo-rule-hint">
+                        Padrão Billboard: máx. 160px de altura · centralizado verticalmente (50px da esquerda).
+                      </span>
                     </div>
                   </div>
 
@@ -1095,92 +1094,7 @@
                   </div>
                 </div>
 
-                <!-- 3. Client Logo + 4. Optional Scrim -->
-                <div class="creator-media-grid">
-                  <!-- 3. Client Logo -->
-                  <div class="creator-box">
-                    <div class="label-row">
-                      <span class="control-label">3. Logotipo do cliente</span>
-                      <button type="button" class="btn btn-subtle" id="creator-logo-remove-btn" hidden>
-                        Remover
-                      </button>
-                    </div>
-                    <input
-                      type="file"
-                      id="creator-logo-input"
-                      accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif"
-                      hidden
-                    />
-                    <div class="creator-upload-row">
-                      <button type="button" class="btn btn-ghost btn-compact" id="creator-logo-upload-btn">
-                        Subir logotipo
-                      </button>
-                      <span class="creator-file-name" id="creator-logo-file-label">Nenhum logotipo enviado (opcional)</span>
-                    </div>
-
-                    <div class="creator-overlay-settings" id="creator-logo-settings" hidden>
-                      <div class="control-group">
-                        <div class="label-row">
-                          <label class="control-label" for="creator-logo-scale">Tamanho do logotipo</label>
-                          <span class="file-details" id="creator-logo-scale-val">160×160px</span>
-                        </div>
-                        <div class="creator-range-with-btn">
-                          <input
-                            type="range"
-                            id="creator-logo-scale"
-                            class="control-range creator-range"
-                            min="20"
-                            max="100"
-                            value="100"
-                          />
-                          <button type="button" class="btn btn-subtle" id="creator-logo-reset-btn">
-                            Posição padrão
-                          </button>
-                        </div>
-                      </div>
-                      <span class="creator-rule-hint" id="creator-logo-rule-hint">
-                        Padrão Billboard: máx. 160px de altura · centralizado verticalmente (50px da esquerda).
-                      </span>
-                    </div>
-                  </div>
-
-                  <!-- 4. Optional Reading Scrim / Gradient -->
-                  <div class="creator-box">
-                    <span class="control-label">4. Degradê de leitura sobre a foto (opcional)</span>
-                    <div class="creator-scrim-grid">
-                      <div class="control-group">
-                        <label class="control-label" for="creator-scrim-type">Direção</label>
-                        <select id="creator-scrim-type" class="control-select creator-select-plain">
-                          <option value="none" selected>Nenhum</option>
-                          <option value="left">Esquerda → direita</option>
-                          <option value="right">Direita → esquerda</option>
-                          <option value="bottom">Baixo → cima</option>
-                          <option value="uniform">Uniforme</option>
-                        </select>
-                      </div>
-                      <div class="control-group">
-                        <label class="control-label" for="creator-scrim-color">Cor</label>
-                        <input type="color" id="creator-scrim-color" class="native-swatch creator-swatch-lg" value="#0b1416" />
-                      </div>
-                      <div class="control-group">
-                        <div class="label-row">
-                          <label class="control-label" for="creator-scrim-opacity">Força</label>
-                          <span class="file-details" id="creator-scrim-opacity-val">45%</span>
-                        </div>
-                        <input
-                          type="range"
-                          id="creator-scrim-opacity"
-                          class="control-range creator-range"
-                          min="0"
-                          max="90"
-                          value="45"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Brand Color Wheel & Harmonies (revealed automatically when a logo is uploaded) -->
+                <!-- Brand Color Wheel & Harmonies (revealed automatically right below Logo when uploaded) -->
                 <div class="creator-box harmony-card" id="creator-harmony-card" hidden>
                   <div class="harmony-header">
                     <div class="harmony-title-group">
@@ -1209,6 +1123,55 @@
                     </div>
 
                     <div class="harmony-grid" id="creator-harmony-grid" role="group" aria-label="Harmonias cromáticas"></div>
+                  </div>
+                </div>
+
+                <!-- 3. Main Background Photo -->
+                <div class="creator-box">
+                  <div class="label-row">
+                    <span class="control-label">3. Imagem principal</span>
+                    <button type="button" class="btn btn-subtle" id="creator-bg-remove-btn" hidden>
+                      Remover
+                    </button>
+                  </div>
+                  <input
+                    type="file"
+                    id="creator-bg-input"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    hidden
+                  />
+                  <div class="creator-bg-row">
+                    <div class="creator-upload-row">
+                      <button type="button" class="btn btn-ghost btn-compact" id="creator-bg-upload-btn">
+                        Subir foto principal
+                      </button>
+                      <span class="creator-file-name" id="creator-bg-file-label">Nenhuma imagem enviada</span>
+                    </div>
+
+                    <div class="control-group">
+                      <div class="label-row">
+                        <label class="control-label" for="creator-bg-zoom">Zoom da foto</label>
+                        <span class="file-details" id="creator-bg-zoom-val">100%</span>
+                      </div>
+                      <input
+                        type="range"
+                        id="creator-bg-zoom"
+                        class="control-range creator-range"
+                        min="100"
+                        max="250"
+                        value="100"
+                      />
+                    </div>
+
+                    <div class="control-group">
+                      <label class="control-label" for="creator-bg-color">Cor de fundo</label>
+                      <div class="creator-color-inline">
+                        <input type="color" id="creator-bg-color" class="native-swatch" value="#162629" />
+                        <button type="button" class="btn btn-subtle" id="creator-bg-center-btn">
+                          Centralizar foto
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1412,6 +1375,17 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=10"></script>
+  <a
+    id="app-version-tag"
+    class="version-tag mono"
+    href="https://github.com/rdrtn/kenivete/commits/main"
+    target="_blank"
+    rel="noopener noreferrer"
+    title="Ver histórico de commits no GitHub"
+  >
+    v1.11 · 4fb6189 · 17/12/2026
+  </a>
+
+  <script type="module" src="app.js?v=11"></script>
 </body>
 </html>

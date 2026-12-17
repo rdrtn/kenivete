@@ -81,9 +81,7 @@ body {
 }
 
 .brand-home-trigger:hover .brand-logo {
-  border-color: var(--ink);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px -4px rgba(17, 28, 30, 0.14);
+  transform: scale(1.05);
 }
 
 .brand-copy {
@@ -93,16 +91,15 @@ body {
 
 .brand-logo {
   flex: 0 0 auto;
-  width: 46px;
-  height: 46px;
-  border-radius: 11px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
   display: grid;
   place-items: center;
-  padding: 5px;
-  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  padding: 0;
+  transition: transform 160ms ease;
 }
 
 .brand-icon {
@@ -2060,6 +2057,41 @@ body {
   flex: 0 0 auto;
 }
 
+.creator-bg-row {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.35fr) minmax(170px, 1fr) auto;
+  gap: 16px;
+  align-items: end;
+}
+
+/* Bottom-right Version / Commit / Date Tag */
+.version-tag {
+  position: fixed;
+  right: 16px;
+  bottom: 14px;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: rgba(249, 251, 251, 0.88);
+  backdrop-filter: blur(6px);
+  color: var(--ink-faint);
+  font-size: 0.7rem;
+  line-height: 1.2;
+  text-decoration: none;
+  box-shadow: var(--shadow-sm);
+  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+
+.version-tag:hover {
+  color: var(--ink);
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+
 @media (max-width: 860px) {
   .home-grid,
   .harmony-grid {
@@ -2071,6 +2103,7 @@ body {
   .creator-media-grid,
   .creator-text-grid,
   .creator-scrim-grid,
+  .creator-bg-row,
   .harmony-layout {
     grid-template-columns: 1fr;
   }
@@ -2092,7 +2125,14 @@ body {
 
 @media (max-width: 600px) {
   .page-shell {
-    padding: 24px 14px 40px;
+    padding: 24px 14px 48px;
+  }
+
+  .version-tag {
+    right: 10px;
+    bottom: 10px;
+    font-size: 0.66rem;
+    padding: 4px 8px;
   }
 
   .home-grid {

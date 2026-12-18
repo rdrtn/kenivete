@@ -15,7 +15,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Montserrat:wght@500;700;800&family=Oswald:wght@500;700&family=Playfair+Display:wght@600;700&family=Poppins:wght@500;700;800&family=Roboto:wght@400;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="css/styles.css?v=12" />
+  <link rel="stylesheet" href="css/styles.css?v=13" />
 </head>
 <body>
   <div class="page-shell">
@@ -1150,15 +1150,15 @@
 
                     <div class="control-group">
                       <div class="label-row">
-                        <label class="control-label" for="creator-bg-zoom">Zoom da foto</label>
+                        <label class="control-label" for="creator-bg-zoom">Escala da foto</label>
                         <span class="file-details" id="creator-bg-zoom-val">100%</span>
                       </div>
                       <input
                         type="range"
                         id="creator-bg-zoom"
                         class="control-range creator-range"
-                        min="100"
-                        max="250"
+                        min="15"
+                        max="300"
                         value="100"
                       />
                     </div>
@@ -1168,10 +1168,20 @@
                       <div class="creator-color-inline">
                         <input type="color" id="creator-bg-color" class="native-swatch" value="#162629" />
                         <button type="button" class="btn btn-subtle" id="creator-bg-center-btn">
-                          Centralizar foto
+                          Centralizar
                         </button>
                       </div>
                     </div>
+                  </div>
+
+                  <div class="creator-bg-tools">
+                    <label class="checkbox-label">
+                      <input type="checkbox" id="creator-bg-resize-enabled" />
+                      <span>Redimensionar proporcionalmente no canvas (arraste os cantos da foto)</span>
+                    </label>
+                    <button type="button" class="btn btn-subtle" id="creator-bg-fit-window-btn">
+                      Encaixar na área visível
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1383,9 +1393,9 @@
     rel="noopener noreferrer"
     title="Ver histórico de commits no GitHub"
   >
-    v1.12 · 4fb6189 · 17/12/2026
+    v1.13 · 18/12/2026
   </a>
 
-  <script type="module" src="js/app.js?v=12"></script>
+  <script type="module" src="js/app.js?v=13"></script>
 </body>
 </html>

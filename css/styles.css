@@ -2064,6 +2064,16 @@ body {
   align-items: end;
 }
 
+.creator-bg-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
 /* Bottom-right Version / Commit / Date Tag */
 .version-tag {
   position: fixed;

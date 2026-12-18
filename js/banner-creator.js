@@ -26,7 +26,7 @@ import {
   buildColorWheelSvg,
   hexToHsl,
   hslToHex,
-} from "./color-harmony.js?v=12";
+} from "./color-harmony.js?v=13";
 
 // ---------------------------------------------------------------------------
 // Constants & Specs
@@ -350,6 +350,8 @@ export function initBannerCreator({ triggerDownload }) {
   const bgZoomRange = document.getElementById("creator-bg-zoom");
   const bgZoomValue = document.getElementById("creator-bg-zoom-val");
   const bgCenterBtn = document.getElementById("creator-bg-center-btn");
+  const bgFitWindowBtn = document.getElementById("creator-bg-fit-window-btn");
+  const bgResizeCheckbox = document.getElementById("creator-bg-resize-enabled");
   const bgColorPicker = document.getElementById("creator-bg-color");
 
   // 2. Overlay controls (None / Preset Shape / Uploaded PNG)
@@ -462,6 +464,7 @@ export function initBannerCreator({ triggerDownload }) {
 
     bgColor: "#162629",
     bgImage: null, // { img, url, name }
+    bgResizeEnabled: false,
 
     overlayKind: "shape", // 'none' | 'shape' | 'image'
     overlayShapeColor: "#7f0003",
@@ -825,6 +828,242 @@ export function initBannerCreator({ triggerDownload }) {
     return { textMetrics, ctaMetrics };
   }
 
+  function getBgCanvasHandles(bgRect, preset) {
+    if (!bgRect) return [];
+    const pad = 7;
+    const x0 = clamp(bgRect.x, pad, preset.width - pad);
+    const y0 = clamp(bgRect.y, pad, preset.height - pad);
+    const x1 = clamp(bgRect.x + bgRect.w, pad, preset.width - pad);
+    const y1 = clamp(bgRect.y + bgRect.h, pad, preset.height - pad);
+    const clamped =
+      bgRect.x < 0 ||
+      bgRect.y < 0 ||
+      bgRect.x + bgRect.w > preset.width ||
+      bgRect.y + bgRect.h > preset.height;
+    return [
+      { id: "nw", x: x0, y: y0, cursor: "nwse-resize", clamped },
+      { id: "ne", x: x1, y: y0, cursor: "nesw-resize", clamped },
+      { id: "sw", x: x0, y: y1, cursor: "nesw-resize", clamped },
+      { id: "se", x: x1, y: y1, cursor: "nwse-resize", clamped },
+    ];
+  }
+
+  /**
+   * Returns the exact callout (headline text & CTA) left-edge guide per format:
+   *  - Billboard: 50px after Logo (or 50px from left edge if no logo)
+   *  - Retângulo Médio: 15px from left edge
+   *  - Mobile: 16px after Logo (or 16px from left edge if no logo)
+   */
+  function getCalloutStartGuide(preset, layout) {
+    if (preset.id === "mrec") {
+      return {
+        x: 15,
+        gapFromX: 0,
+        gapLabel: "15px",
+        tooltip: "Chamada começa aqui (15px)",
+      };
+    }
+    if (preset.id === "mobile") {
+      if (state.logoImage) {
+        const logoRight = Math.round(layout.logoX + layout.logoW);
+        return {
+          x: logoRight + 16,
+          gapFromX: logoRight,
+          gapLabel: "16px",
+          tooltip: "Chamada começa aqui (16px)",
+        };
+      }
+      return {
+        x: 16,
+        gapFromX: 0,
+        gapLabel: "16px",
+        tooltip: "Chamada começa aqui (16px)",
+      };
+    }
+    // Billboard (970 x 250)
+    if (state.logoImage) {
+      const logoRight = Math.round(layout.logoX + layout.logoW);
+      return {
+        x: logoRight + 50,
+        gapFromX: logoRight,
+        gapLabel: "50px",
+        tooltip: "Chamada começa aqui (50px do logo)",
+      };
+    }
+    return {
+      x: 50,
+      gapFromX: 0,
+      gapLabel: "50px",
+      tooltip: "Chamada começa aqui (50px)",
+    };
+  }
+
+  function drawCanvasTooltip(ctx, label, anchorX, anchorY, preset, { snapped = false } = {}) {
+    ctx.save();
+    const isCompact = preset.id === "mobile";
+    const fontSize = isCompact ? 9 : 10;
+    ctx.font = `600 ${fontSize}px Inter, -apple-system, BlinkMacSystemFont, sans-serif`;
+    const padX = isCompact ? 6 : 8;
+    const pillH = isCompact ? 17 : 20;
+    const textW = ctx.measureText(label).width;
+    const pillW = Math.ceil(textW + padX * 2);
+
+    const px = clamp(Math.round(anchorX), 4, Math.max(4, preset.width - pillW - 4));
+    const py = clamp(Math.round(anchorY), 4, Math.max(4, preset.height - pillH - 4));
+
+    drawRoundedRectPath(ctx, px, py, pillW, pillH, 5);
+    ctx.fillStyle = snapped ? "rgba(5, 150, 105, 0.96)" : "rgba(17, 28, 30, 0.92)";
+    ctx.fill();
+    ctx.strokeStyle = snapped ? "rgba(255, 255, 255, 0.6)" : "rgba(255, 255, 255, 0.25)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, px + padX, py + pillH / 2 + 0.5);
+    ctx.restore();
+  }
+
+  function drawDistanceBracket(ctx, x1, x2, y, label, color) {
+    if (x2 - x1 < 8) return;
+    ctx.save();
+    const ry = Math.round(y) + 0.5;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(Math.round(x1) + 0.5, ry - 4);
+    ctx.lineTo(Math.round(x1) + 0.5, ry + 4);
+    ctx.moveTo(Math.round(x2) + 0.5, ry - 4);
+    ctx.lineTo(Math.round(x2) + 0.5, ry + 4);
+    ctx.moveTo(Math.round(x1) + 1, ry);
+    ctx.lineTo(Math.round(x2) - 1, ry);
+    ctx.stroke();
+
+    if (x2 - x1 >= 24) {
+      ctx.font = "600 9px 'JetBrains Mono', monospace";
+      const tw = ctx.measureText(label).width;
+      const midX = (x1 + x2) / 2;
+      ctx.fillStyle = "rgba(17, 28, 30, 0.88)";
+      drawRoundedRectPath(ctx, midX - tw / 2 - 4, ry - 7, tw + 8, 14, 3);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, midX, ry + 0.5);
+    }
+    ctx.restore();
+  }
+
+  function drawVisualCues(ctx, preset, layout, textMetrics, ctaMetrics) {
+    const activeDragLayer = dragState ? dragState.layer : null;
+    const focusLayer = activeDragLayer || (state.showGuides ? state.selectedLayer : null);
+    if (!focusLayer) return;
+
+    // 1. Headline Text & CTA start line ("Chamada começa aqui")
+    if (focusLayer === "text" || focusLayer === "cta") {
+      const guide = getCalloutStartGuide(preset, layout);
+      if (guide.x >= 0 && guide.x <= preset.width) {
+        const activeRect = focusLayer === "cta" && ctaMetrics ? ctaMetrics.rect : textMetrics.rect;
+        const isSnapped = activeRect && Math.abs(activeRect.x - guide.x) <= 1;
+        const lineColor = isSnapped ? "#10b981" : "#f59e0b";
+        const isDragging = activeDragLayer === "text" || activeDragLayer === "cta";
+
+        ctx.save();
+        ctx.globalAlpha = isDragging ? 1 : 0.86;
+        // High-contrast backdrop stroke + colored guide line
+        const gx = Math.round(guide.x) + 0.5;
+        ctx.strokeStyle = "rgba(0, 0, 0, 0.45)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, preset.height);
+        ctx.stroke();
+
+        ctx.strokeStyle = lineColor;
+        ctx.lineWidth = 1.5;
+        if (!isSnapped) ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, preset.height);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Distance bracket showing exact px gap from logo or left edge
+        const bracketY = preset.id === "mobile" ? preset.height - 12 : preset.height - 18;
+        drawDistanceBracket(ctx, guide.gapFromX, guide.x, bracketY, guide.gapLabel, lineColor);
+
+        // Tooltip pill ("Chamada começa aqui")
+        const tipText = isSnapped ? `✓ ${guide.tooltip}` : guide.tooltip;
+        const tipY = preset.id === "mobile" ? 4 : 8;
+        drawCanvasTooltip(ctx, tipText, guide.x + 6, tipY, preset, { snapped: isSnapped });
+        ctx.restore();
+      }
+      return;
+    }
+
+    // 2. Client Logo positioning cue (exact per-format rule)
+    if (focusLayer === "logo" && state.logoImage) {
+      const spec = LOGO_SPECS[preset.id] || LOGO_SPECS.billboard;
+      const logoRect = computeLogoRect(layout);
+      const xOk = Math.abs(logoRect.x - spec.marginLeft) <= 1;
+      const targetY = spec.vAlign === "center" ? preset.height / 2 : spec.marginTop;
+      const actualY = spec.vAlign === "center" ? logoRect.y + logoRect.h / 2 : logoRect.y;
+      const yOk = Math.abs(actualY - targetY) <= 1;
+      const snapped = xOk && yOk;
+      const lineColor = snapped ? "#10b981" : "#38bdf8";
+      const isDragging = activeDragLayer === "logo";
+
+      ctx.save();
+      ctx.globalAlpha = isDragging ? 1 : 0.85;
+      ctx.strokeStyle = lineColor;
+      ctx.lineWidth = 1.5;
+      if (!snapped) ctx.setLineDash([5, 4]);
+
+      // Left margin line
+      const vx = Math.round(spec.marginLeft) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(vx, 0);
+      ctx.lineTo(vx, preset.height);
+      ctx.stroke();
+
+      // Horizontal alignment line (vertical center or top margin)
+      const hy = Math.round(targetY) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(0, hy);
+      ctx.lineTo(preset.width, hy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const label =
+        preset.id === "mrec"
+          ? "Logo: 15px esq. · 20px topo"
+          : preset.id === "mobile"
+            ? "Logo: 10px esq. · centro"
+            : "Logo: 50px esq. · centro";
+      drawCanvasTooltip(
+        ctx,
+        snapped ? `✓ ${label}` : label,
+        spec.marginLeft + 6,
+        preset.id === "mobile" ? 4 : 8,
+        preset,
+        { snapped }
+      );
+      ctx.restore();
+      return;
+    }
+
+    // 3. Main Photo live dimensions pill while resizing/moving
+    if (focusLayer === "bg" && state.bgImage && state.bgResizeEnabled) {
+      const bgRect = computeBgRect(preset, layout);
+      if (bgRect) {
+        const pct = Math.round(layout.bgZoom * 100);
+        const tip = `Foto: ${Math.round(bgRect.w)} × ${Math.round(bgRect.h)} px (${pct}%) — arraste os cantos`;
+        drawCanvasTooltip(ctx, tip, 8, 8, preset, { snapped: false });
+      }
+    }
+  }
+
   function drawSelectionBox(ctx, rect, layer, isHoverOnly) {
     if (!rect) return;
     ctx.save();
@@ -873,7 +1112,7 @@ export function initBannerCreator({ triggerDownload }) {
     if (state.showGuides) {
       const m = preset.id === "mobile" ? 10 : 14;
       stageCtx.save();
-      stageCtx.strokeStyle = "rgba(14, 165, 233, 0.25)";
+      stageCtx.strokeStyle = "rgba(14, 165, 233, 0.22)";
       stageCtx.lineWidth = 1;
       stageCtx.setLineDash([4, 4]);
       stageCtx.strokeRect(m + 0.5, m + 0.5, preset.width - m * 2 - 1, preset.height - m * 2 - 1);
@@ -899,12 +1138,13 @@ export function initBannerCreator({ triggerDownload }) {
       stageCtx.restore();
     }
 
+    const bgRect = computeBgRect(preset, layout);
     const rects = {
       overlay: computeOverlayImageRect(preset, layout),
       logo: computeLogoRect(layout),
       text: textMetrics.rect,
       cta: ctaMetrics ? ctaMetrics.rect : null,
-      bg: { x: 0, y: 0, w: preset.width, h: preset.height },
+      bg: bgRect || { x: 0, y: 0, w: preset.width, h: preset.height },
     };
 
     if (state.hoveredLayer && state.hoveredLayer !== state.selectedLayer && state.hoveredLayer !== "bg") {
@@ -915,12 +1155,37 @@ export function initBannerCreator({ triggerDownload }) {
       drawSelectionBox(stageCtx, rects[state.selectedLayer], state.selectedLayer, false);
     } else if (state.selectedLayer === "bg" && state.bgImage) {
       stageCtx.save();
-      stageCtx.strokeStyle = "#0284c7";
-      stageCtx.lineWidth = 2;
-      stageCtx.setLineDash([6, 4]);
-      stageCtx.strokeRect(2, 2, preset.width - 4, preset.height - 4);
+      if (state.bgResizeEnabled && bgRect) {
+        // Draw actual photo bounding box + always-grabbable 4 proportional corner handles
+        stageCtx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+        stageCtx.lineWidth = 2.5;
+        stageCtx.strokeRect(bgRect.x + 0.5, bgRect.y + 0.5, bgRect.w - 1, bgRect.h - 1);
+
+        stageCtx.strokeStyle = "#0284c7";
+        stageCtx.lineWidth = 1.5;
+        stageCtx.setLineDash([6, 4]);
+        stageCtx.strokeRect(bgRect.x + 0.5, bgRect.y + 0.5, bgRect.w - 1, bgRect.h - 1);
+        stageCtx.setLineDash([]);
+
+        const bgHandles = getBgCanvasHandles(bgRect, preset);
+        for (const h of bgHandles) {
+          stageCtx.fillStyle = "#ffffff";
+          stageCtx.strokeStyle = "#0284c7";
+          stageCtx.lineWidth = 2;
+          stageCtx.fillRect(h.x - HANDLE_SIZE / 2, h.y - HANDLE_SIZE / 2, HANDLE_SIZE, HANDLE_SIZE);
+          stageCtx.strokeRect(h.x - HANDLE_SIZE / 2, h.y - HANDLE_SIZE / 2, HANDLE_SIZE, HANDLE_SIZE);
+        }
+      } else {
+        stageCtx.strokeStyle = "#0284c7";
+        stageCtx.lineWidth = 2;
+        stageCtx.setLineDash([6, 4]);
+        stageCtx.strokeRect(2, 2, preset.width - 4, preset.height - 4);
+      }
       stageCtx.restore();
     }
+
+    // Draw visual positioning cues & tooltips on top so they are always legible
+    drawVisualCues(stageCtx, preset, layout, textMetrics, ctaMetrics);
 
     canvasMetaEl.textContent = `${preset.label} · ${preset.width} × ${preset.height} px · máx ${preset.maxKB} KB`;
     scheduleEstimate();
@@ -1029,6 +1294,19 @@ export function initBannerCreator({ triggerDownload }) {
     const cm = computeCtaMetrics(exportCtx, layout);
     const ovRect = computeOverlayImageRect(preset, layout);
     const logoRect = computeLogoRect(layout);
+    const bgRect = computeBgRect(preset, layout);
+
+    // 0. If proportional photo resizing is active and Foto is selected, check its 4 corner handles first
+    if (state.bgResizeEnabled && state.bgImage && state.selectedLayer === "bg" && bgRect) {
+      const bgHandles = getBgCanvasHandles(bgRect, preset);
+      for (const h of bgHandles) {
+        if (Math.hypot(px - h.x, py - h.y) <= HANDLE_HIT_RADIUS + 2) {
+          return { layer: "bg", handle: h.id, cursor: h.cursor, bgHandleClamped: h.clamped };
+        }
+      }
+      // Allow dragging the photo anywhere on canvas while photo-resize mode is active
+      return { layer: "bg", handle: null, cursor: "grab" };
+    }
 
     const rects = {
       logo: logoRect,
@@ -1085,30 +1363,36 @@ export function initBannerCreator({ triggerDownload }) {
 
     if (layer === "logo") {
       const spec = LOGO_SPECS[preset.id] || LOGO_SPECS.billboard;
-      vTargets.unshift({ pos: spec.marginLeft, mode: "start" });
-      if (spec.vAlign === "top") hTargets.unshift({ pos: spec.marginTop, mode: "start" });
-    } else if (layer === "cta") {
-      vTargets.push({ pos: layout.textX, mode: "start" });
-      vTargets.push({ pos: layout.textX + layout.textMaxWidth / 2, mode: "center" });
-    } else if (layer === "text" && state.ctaVisible) {
-      vTargets.push({ pos: layout.ctaX, mode: "start" });
+      vTargets.unshift({ pos: spec.marginLeft, mode: "start", threshold: 8 });
+      if (spec.vAlign === "top") hTargets.unshift({ pos: spec.marginTop, mode: "start", threshold: 8 });
+    } else if (layer === "text" || layer === "cta") {
+      // Highest-priority snap to the exact callout start line ("Chamada começa aqui")
+      const calloutGuide = getCalloutStartGuide(preset, layout);
+      vTargets.unshift({ pos: calloutGuide.x, mode: "start", threshold: 8 });
+      if (layer === "cta") {
+        vTargets.push({ pos: layout.textX, mode: "start" });
+        vTargets.push({ pos: layout.textX + layout.textMaxWidth / 2, mode: "center" });
+      } else if (state.ctaVisible) {
+        vTargets.push({ pos: layout.ctaX, mode: "start" });
+      }
     }
 
     let snappedX = x;
     let snappedY = y;
 
     for (const t of vTargets) {
-      if (t.mode === "start" && Math.abs(x - t.pos) <= SNAP_THRESHOLD) {
+      const thr = t.threshold || SNAP_THRESHOLD;
+      if (t.mode === "start" && Math.abs(x - t.pos) <= thr) {
         snappedX = t.pos;
         guides.push({ type: "v", pos: t.pos });
         break;
       }
-      if (t.mode === "center" && Math.abs(x + w / 2 - t.pos) <= SNAP_THRESHOLD) {
+      if (t.mode === "center" && Math.abs(x + w / 2 - t.pos) <= thr) {
         snappedX = t.pos - w / 2;
         guides.push({ type: "v", pos: t.pos });
         break;
       }
-      if (t.mode === "end" && Math.abs(x + w - t.pos) <= SNAP_THRESHOLD) {
+      if (t.mode === "end" && Math.abs(x + w - t.pos) <= thr) {
         snappedX = t.pos - w;
         guides.push({ type: "v", pos: t.pos });
         break;
@@ -1116,17 +1400,18 @@ export function initBannerCreator({ triggerDownload }) {
     }
 
     for (const t of hTargets) {
-      if (t.mode === "start" && Math.abs(y - t.pos) <= SNAP_THRESHOLD) {
+      const thr = t.threshold || SNAP_THRESHOLD;
+      if (t.mode === "start" && Math.abs(y - t.pos) <= thr) {
         snappedY = t.pos;
         guides.push({ type: "h", pos: t.pos });
         break;
       }
-      if (t.mode === "center" && Math.abs(y + h / 2 - t.pos) <= SNAP_THRESHOLD) {
+      if (t.mode === "center" && Math.abs(y + h / 2 - t.pos) <= thr) {
         snappedY = t.pos - h / 2;
         guides.push({ type: "h", pos: t.pos });
         break;
       }
-      if (t.mode === "end" && Math.abs(y + h - t.pos) <= SNAP_THRESHOLD) {
+      if (t.mode === "end" && Math.abs(y + h - t.pos) <= thr) {
         snappedY = t.pos - h;
         guides.push({ type: "h", pos: t.pos });
         break;
@@ -1226,18 +1511,27 @@ export function initBannerCreator({ triggerDownload }) {
       lay.logoH = g.h;
       lay.logoScalePct = 100;
 
-      // Avoid overlapping wide Billboard logos with default Text/CTA
+      // Align default Text & CTA to the exact callout start margins
       if (p.id === "billboard") {
-        const minTextX = g.x + g.w + 28;
-        if (lay.textX < minTextX && minTextX < 520) {
-          lay.textX = minTextX;
-          lay.ctaX = minTextX;
-          lay.textMaxWidth = Math.max(200, Math.min(lay.textMaxWidth, 642 - minTextX));
+        const startX = g.x + g.w + 50;
+        if (startX < 540) {
+          lay.textX = startX;
+          lay.ctaX = startX;
+          lay.textMaxWidth = Math.max(180, Math.min(lay.textMaxWidth, 646 - startX));
         }
       } else if (p.id === "mrec") {
+        lay.textX = 15;
+        lay.ctaX = 15;
         const minTextY = g.y + g.h + 12;
         if (lay.textY < minTextY && minTextY < 145) {
           lay.textY = minTextY;
+        }
+      } else if (p.id === "mobile") {
+        const startX = g.x + g.w + 16;
+        if (startX < 210) {
+          lay.textX = startX;
+          lay.ctaX = startX;
+          lay.textMaxWidth = Math.max(100, Math.min(lay.textMaxWidth, 252 - startX));
         }
       }
     }
@@ -1274,10 +1568,15 @@ export function initBannerCreator({ triggerDownload }) {
       ? `${state.bgImage.name} (${state.bgImage.img.naturalWidth}×${state.bgImage.img.naturalHeight})`
       : "Nenhuma imagem enviada";
     bgRemoveBtn.hidden = !state.bgImage;
-    bgZoomRange.value = String(Math.round(layout.bgZoom * 100));
+    bgZoomRange.value = String(clamp(Math.round(layout.bgZoom * 100), 15, 300));
     bgZoomValue.textContent = `${Math.round(layout.bgZoom * 100)}%`;
     bgZoomRange.disabled = !state.bgImage;
     bgCenterBtn.disabled = !state.bgImage;
+    if (bgFitWindowBtn) bgFitWindowBtn.disabled = !state.bgImage;
+    if (bgResizeCheckbox) {
+      bgResizeCheckbox.checked = state.bgResizeEnabled;
+      bgResizeCheckbox.disabled = !state.bgImage;
+    }
     bgColorPicker.value = state.bgColor;
 
     // 2. Overlay (None / Preset Shape / PNG Image)
@@ -1686,16 +1985,23 @@ export function initBannerCreator({ triggerDownload }) {
     const preset = getPreset();
     const tm = computeTextMetrics(exportCtx, layout);
     const cm = computeCtaMetrics(exportCtx, layout);
+    const bgRect = computeBgRect(preset, layout);
+    const bgCoverScale = state.bgImage
+      ? Math.max(preset.width / state.bgImage.img.naturalWidth, preset.height / state.bgImage.img.naturalHeight)
+      : 1;
 
     dragState = {
       pointerId: e.pointerId,
       layer: hit.layer,
       handle: hit.handle,
+      bgHandleClamped: Boolean(hit.bgHandleClamped),
       startX: pt.x,
       startY: pt.y,
       initLayout: { ...layout },
       initTextRect: { ...tm.rect },
       initCtaRect: cm ? { ...cm.rect } : null,
+      initBgRect: bgRect ? { ...bgRect } : null,
+      bgCoverScale,
       overlayAspect: state.overlayImage
         ? state.overlayImage.img.naturalWidth / Math.max(1, state.overlayImage.img.naturalHeight)
         : 1,
@@ -1705,7 +2011,11 @@ export function initBannerCreator({ triggerDownload }) {
       preset,
     };
 
-    stageCanvas.setPointerCapture(e.pointerId);
+    try {
+      stageCanvas.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic/non-active pointerId capture errors
+    }
     stageCanvas.style.cursor = hit.handle ? hit.cursor : hit.layer === "bg" ? "grabbing" : "move";
   });
 
@@ -1730,8 +2040,42 @@ export function initBannerCreator({ triggerDownload }) {
     const preset = dragState.preset;
     activeSnapLines = [];
 
-    // 1. Background pan
+    // 1. Background proportional live resize (corner handles) OR pan
     if (dragState.layer === "bg") {
+      if (dragState.handle && state.bgImage && dragState.initBgRect) {
+        const initR = dragState.initBgRect;
+        const img = state.bgImage.img;
+        const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+        const hSignX = dragState.handle === "se" || dragState.handle === "ne" ? 1 : -1;
+        const hSignY = dragState.handle === "se" || dragState.handle === "sw" ? 1 : -1;
+        const deltaWFromX = dx * hSignX;
+        const deltaWFromY = dy * hSignY * aspect;
+        const primaryDeltaW = Math.abs(deltaWFromX) >= Math.abs(deltaWFromY) ? deltaWFromX : deltaWFromY;
+        const mult = dragState.bgHandleClamped ? 2 : 1;
+
+        const baseW = img.naturalWidth * dragState.bgCoverScale;
+        const minW = Math.max(40, baseW * 0.15);
+        const maxW = baseW * 3.0;
+        const newW = clamp(initR.w + primaryDeltaW * mult, minW, maxW);
+        const newH = newW / aspect;
+        layout.bgZoom = clamp(newW / Math.max(1, baseW), 0.15, 3.0);
+
+        if (!dragState.bgHandleClamped) {
+          // Anchor the opposite corner cleanly while scaling proportionally
+          const dw = newW - initR.w;
+          const dh = newH - initR.h;
+          layout.bgOffsetX = Math.round(init.bgOffsetX + (hSignX > 0 ? dw / 2 : -dw / 2));
+          layout.bgOffsetY = Math.round(init.bgOffsetY + (hSignY > 0 ? dh / 2 : -dh / 2));
+        } else {
+          // Keep current center when shrinking/growing an overflowing photo
+          layout.bgOffsetX = init.bgOffsetX;
+          layout.bgOffsetY = init.bgOffsetY;
+        }
+        syncControlsFromState();
+        renderStage();
+        return;
+      }
+
       layout.bgOffsetX = Math.round(init.bgOffsetX + dx);
       layout.bgOffsetY = Math.round(init.bgOffsetY + dy);
       renderStage();
@@ -2038,15 +2382,57 @@ export function initBannerCreator({ triggerDownload }) {
   bgRemoveBtn.addEventListener("click", () => {
     if (state.bgImage?.url) URL.revokeObjectURL(state.bgImage.url);
     state.bgImage = null;
+    state.bgResizeEnabled = false;
     syncControlsFromState();
     renderStage();
   });
   bgZoomRange.addEventListener("input", () => {
     const val = Number(bgZoomRange.value) / 100;
-    getLayout().bgZoom = clamp(val, 1, 2.5);
+    getLayout().bgZoom = clamp(val, 0.15, 3.0);
     bgZoomValue.textContent = `${bgZoomRange.value}%`;
     renderStage();
   });
+  if (bgResizeCheckbox) {
+    bgResizeCheckbox.addEventListener("change", () => {
+      state.bgResizeEnabled = bgResizeCheckbox.checked;
+      if (state.bgResizeEnabled && state.bgImage) {
+        selectLayer("bg", false);
+        showStatus("Redimensionamento proporcional ativado: arraste os cantos da foto ou mova-a no banner.");
+      }
+      syncControlsFromState();
+      renderStage();
+    });
+  }
+  if (bgFitWindowBtn) {
+    bgFitWindowBtn.addEventListener("click", () => {
+      if (!state.bgImage) return;
+      const preset = getPreset();
+      const lay = getLayout();
+      const img = state.bgImage.img;
+      const coverScale = Math.max(preset.width / img.naturalWidth, preset.height / img.naturalHeight);
+
+      // Compute visible photo area (right window when curved preset shape is active)
+      let winX = 0;
+      let winW = preset.width;
+      if (state.overlayKind === "shape" && preset.id === "billboard") {
+        winX = 655;
+        winW = preset.width - winX;
+      } else if (state.overlayKind === "shape" && preset.id === "mrec") {
+        winX = 155;
+        winW = preset.width - winX;
+      }
+      const winH = preset.height;
+      const targetScale = Math.max(winW / img.naturalWidth, winH / img.naturalHeight);
+      lay.bgZoom = clamp(targetScale / Math.max(0.0001, coverScale), 0.15, 3.0);
+      const winCenterX = winX + winW / 2;
+      lay.bgOffsetX = Math.round(winCenterX - preset.width / 2);
+      lay.bgOffsetY = 0;
+      selectLayer("bg", false);
+      syncControlsFromState();
+      renderStage();
+      showStatus("Foto encaixada proporcionalmente na área visível da arte.");
+    });
+  }
   bgCenterBtn.addEventListener("click", () => {
     const lay = getLayout();
     lay.bgOffsetX = 0;

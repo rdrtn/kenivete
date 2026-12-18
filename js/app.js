@@ -2600,7 +2600,7 @@ resizeObserver.observe(previewImg);
 resizeObserver.observe(analyzerPreviewImg);
 
 // Bottom-right version + live latest GitHub commit + date tag
-const APP_VERSION = "v1.13";
+const APP_VERSION = "v1.14";
 const VERSION_CACHE_KEY = "kenivete_latest_commit_v1";
 
 function formatCommitDateBR(isoString) {
